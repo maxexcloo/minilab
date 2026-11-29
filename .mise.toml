@@ -31,8 +31,22 @@ depends = [
 [tasks."check:manifests"]
 depends = ["build"]
 run = '''
-kubectl kustomize clusters/syd > /dev/null
-kubectl kustomize templates/static > /dev/null
+set -eu
+for target in clusters/syd templates/static; do
+  manifests=$(kubectl kustomize "$target")
+  oversized=$(printf '%s\n' "$manifests" | yq -N '
+    select(.kind == "ConfigMap") |
+    select((
+      (.data // {} | to_entries | map(.value)) +
+      (.binaryData // {} | to_entries | map(.value | @base64d)) |
+      .[] as $value ireduce (0; . + ($value | length))
+    ) > 1048576) | .metadata.name
+  ')
+  if [ -n "$oversized" ]; then
+    printf '%s\n' "$target has ConfigMaps over 1 MiB:" "$oversized" >&2
+    exit 1
+  fi
+done
 '''
 
 [tasks."check:oxlint"]

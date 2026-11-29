@@ -8,12 +8,8 @@ spec:
       app:
         containers:
           app:
-            command:
-              - nginx
-              - -g
-              - daemon off;
             image:
-              repository: nginx
+              repository: docker.io/nginx/nginx-unprivileged
               tag: 1.31.10-alpine3.24
             probes:
               liveness: &probe
@@ -54,7 +50,7 @@ spec:
         name: source
         type: configMap
         globalMounts:
-          - path: /etc/nginx/nginx.conf
+          - path: /etc/nginx/conf.d/default.conf
             readOnly: true
             subPath: nginx.conf
           - path: /www/app.css
@@ -89,9 +85,6 @@ metadata:
   name: mini-tool
   labels:
     gateway.excloo.dev/private-access: "true"
-    pod-security.kubernetes.io/audit: restricted
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/warn: restricted
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

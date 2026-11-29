@@ -3,10 +3,6 @@ import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin, type Rolldown } from "vite";
 
-// Each built file lands in a ConfigMap, which Kubernetes caps at 1 MiB.
-const sizeLimit = 900 * 1024;
-
-/** Add the vendored theme to Vite's licence file and refuse files a ConfigMap cannot hold. */
 function packaging(): Plugin {
   return {
     name: "minilab-packaging",
@@ -17,13 +13,6 @@ function packaging(): Plugin {
       async handler(_options, bundle) {
         const licences = bundle["third-party-licences.txt"] as Rolldown.OutputAsset;
         licences.source += `\n## MantineHub shadcn theme (ui/vendor/mantinehub)\n\n${await readFile("ui/vendor/mantinehub/LICENSE", "utf8")}`;
-        for (const output of Object.values(bundle)) {
-          const size = Buffer.byteLength(output.type === "chunk" ? output.code : output.source);
-          if (size > sizeLimit)
-            this.error(
-              `${output.fileName} is ${Math.ceil(size / 1024)} KiB; a ConfigMap holds 1 MiB`,
-            );
-        }
       },
     },
   };
@@ -36,7 +25,7 @@ export default defineConfig({
   resolve: { alias: { "@ui": resolve("ui") } },
   build: {
     assetsInlineLimit: () => true,
-    chunkSizeWarningLimit: sizeLimit / 1024,
+    chunkSizeWarningLimit: 900,
     emptyOutDir: true,
     license: { fileName: "third-party-licences.txt" },
     outDir: "../dist",
