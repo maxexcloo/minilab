@@ -1,7 +1,6 @@
 import { Box, Button, Card, Group, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useState, type FormEvent } from "react";
 import { listName, maxListNameLength, reservedList } from "../../subreddits.mjs";
-import { normalisedChange } from "./input";
 
 export function Welcome() {
   const [name, setName] = useState("");
@@ -10,10 +9,11 @@ export function Welcome() {
   // The server folds a legacy mixed-case list into its lowercase key and redirects there.
   function open(event: FormEvent) {
     event.preventDefault();
-    if (!listName.test(name))
+    const list = name.trim();
+    if (!listName.test(list))
       return setInvalid(`Use up to ${maxListNameLength} letters, numbers, underscores or hyphens.`);
-    if (reservedList(name)) return setInvalid("This name is reserved. Choose another list name.");
-    location.assign(`/${name}`);
+    if (reservedList(list)) return setInvalid("This name is reserved. Choose another list name.");
+    location.assign(`/${list}`);
   }
 
   return (
@@ -40,7 +40,7 @@ export function Welcome() {
                 error={invalid}
                 onChange={(event) => {
                   setInvalid(undefined);
-                  normalisedChange("name", setName)(event);
+                  setName(event.currentTarget.value);
                 }}
               />
               <Button type="submit">Open List</Button>

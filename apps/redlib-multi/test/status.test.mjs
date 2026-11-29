@@ -18,8 +18,11 @@ test("recognises explicit Redlib statuses without inferring bans from generic er
     subredditStatus('<div id="error"><h1>r/example is a private community</h1></div>', "example"),
     "private",
   );
-  assert.equal(subredditStatus("<h1>r/example is quarantined</h1>", "example"), "restricted");
-  assert.equal(subredditStatus("<h1>r/example is gated</h1>", "example"), "restricted");
+  for (const restriction of ["quarantined", "gated"])
+    assert.equal(
+      subredditStatus(`<div id="wall"><h1>r/example is ${restriction}</h1></div>`, "example"),
+      "restricted",
+    );
   assert.equal(
     subredditStatus(
       '<p id="sub_name">r/example</p><p>r/example has been banned from Reddit</p>',
@@ -37,11 +40,36 @@ test("recognises explicit Redlib statuses without inferring bans from generic er
   );
   for (const html of [
     "<h1>Blocked</h1>",
+    "<article><h1>r/example is quarantined</h1></article>",
     '<div id="error"><h1>Reddit rate limit exceeded</h1></div>',
     '<div id="error"><h1>r/another has been banned from Reddit</h1></div>',
+    '<div id="wall"><h1>r/another is gated</h1></div>',
+    '<p data-id="sub_name">r/example</p>',
+    `<p title='id="sub_name"'>r/example</p>`,
     "<center>No posts were found.</center>",
   ])
     assert.equal(subredditStatus(html, "example"), "unknown");
+});
+
+test("recognises Redlib markers with extra attributes and whitespace", () => {
+  assert.equal(
+    subredditStatus(
+      `<div class="notice" id = 'error'>\n<h1 class="title">\n  r/Example has been banned from Reddit\n</h1></div>`,
+      "example",
+    ),
+    "banned",
+  );
+  assert.equal(
+    subredditStatus(`<div id=wall class="notice"><h1>r/Example is\n gated</h1></div>`, "example"),
+    "restricted",
+  );
+  assert.equal(
+    subredditStatus(
+      `<p title="Members > 0" id='sub_name' class="label"> r/Example </p>`,
+      "example",
+    ),
+    "available",
+  );
 });
 
 test("checks a fixed Redlib origin, caches results and preserves lists", async () => {

@@ -44,14 +44,28 @@ async function readJson(request, limit, tooLarge) {
   }
 }
 
-// Redlib shows the canonical spelling, such as r/AskReddit for a lowercase request.
+const tagAttributes = String.raw`(?:[^<>"']|"[^"]*"|'[^']*')*`;
+
+function statusMarker(tag, id, heading = false) {
+  const opening = String.raw`<${tag}(?=[\s>])${tagAttributes}\sid\s*=\s*(?:"${id}"|'${id}'|${id})(?=[\s>])${tagAttributes}>`;
+  const content = heading ? String.raw`\s*<h1(?=[\s>])${tagAttributes}>` : "";
+  return new RegExp(String.raw`${opening}${content}([^<]*)</${heading ? "h1" : tag}\s*>`, "i");
+}
+
+const errorHeading = statusMarker("div", "error", true);
+const wallHeading = statusMarker("div", "wall", true);
+const subredditLabel = statusMarker("p", "sub_name");
+
 export function subredditStatus(html, name) {
-  const error = /<div id="error">\s*<h1>([^<]*)<\/h1>/.exec(html)?.[1]?.trim().toLowerCase();
+  // Redlib shows the canonical spelling, such as r/AskReddit for a lowercase request.
+  const read = (marker) => marker.exec(html)?.[1].trim().replace(/\s+/g, " ").toLowerCase();
+  const error = read(errorHeading);
   if (error === `r/${name} has been banned from reddit`) return "banned";
   if (error === `r/${name} is a private community`) return "private";
-  if (new RegExp(`<h1>r/${name} is (?:quarantined|gated)</h1>`, "i").test(html))
-    return "restricted";
-  if (!error && new RegExp(`<p id="sub_name">r/${name}</p>`, "i").test(html)) return "available";
+  if (error !== undefined) return "unknown";
+  const wall = read(wallHeading);
+  if (wall === `r/${name} is quarantined` || wall === `r/${name} is gated`) return "restricted";
+  if (read(subredditLabel) === `r/${name}`) return "available";
   return "unknown";
 }
 

@@ -48,7 +48,6 @@ import {
   type List,
   type Status,
 } from "./api";
-import { normalisedChange } from "./input";
 import { Suggestions } from "./Suggestions";
 
 type Action = "add" | "copy" | "move" | "remove" | "suggestion";
@@ -91,16 +90,18 @@ export function Editor({ id }: { id: string }) {
   const loading = !list && !notice;
   const subreddits = list?.subreddits ?? [];
   const selected = subreddits.filter((name) => selection.has(name));
-  const visible = subreddits.filter((name) => name.includes(filter.trim()));
+  const query = filter.trim().toLowerCase();
+  const visible = subreddits.filter((name) => name.includes(query));
   const visibleSelected = visible.filter((name) => selection.has(name)).length;
   const feed = multiredditUrl(subreddits, redlibUrl);
+  const transferOpen = selected.length > 0;
   const destinations = [...new Set(knownLists.map((name) => name.toLowerCase()))]
     .sort()
     .filter((name) => name !== id);
 
   const load = useCallback(
     () =>
-      normaliseKnownLists()
+      normaliseKnownLists(id)
         .then(() => listRequest(id, "GET"))
         .then(
           (loaded) => {
@@ -117,6 +118,12 @@ export function Editor({ id }: { id: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (!transferOpen) return;
+    void normaliseKnownLists().then(refresh, () => {
+      // Destination suggestions can use local history if the refresh fails.
+    });
+  }, [transferOpen]);
 
   useLayoutEffect(() => {
     const target = restore.current;
@@ -171,7 +178,8 @@ export function Editor({ id }: { id: string }) {
 
   async function transfer(action: "copy" | "move") {
     if (busy || !list || !selected.length) return;
-    const target = destination.toLowerCase();
+    const name = destination.trim();
+    const target = name.toLowerCase();
     if (!listName.test(target) || reservedList(target) || target === id) {
       setNotice({ text: "Choose a different valid destination list name.", colour: "red" });
       return;
@@ -180,10 +188,11 @@ export function Editor({ id }: { id: string }) {
     setNotice(undefined);
     setSaveState(action === "move" ? "Moving…" : "Copying…");
     try {
+      await normaliseKnownLists(target);
       const result = await listRequest(
         id,
         "POST",
-        { action, destination, revision: list.revision, subreddits: selected },
+        { action, destination: name, revision: list.revision, subreddits: selected },
         "/transfer",
       );
       setList(result);
@@ -328,7 +337,7 @@ export function Editor({ id }: { id: string }) {
                     required
                     flex={1}
                     value={additions}
-                    onChange={normalisedChange("subreddits", setAdditions)}
+                    onChange={(event) => setAdditions(event.currentTarget.value)}
                   />
                   <Button type="submit" disabled={Boolean(busy)} loading={busy === "add"}>
                     Add
@@ -354,7 +363,7 @@ export function Editor({ id }: { id: string }) {
                     flex={1}
                     miw={180}
                     value={filter}
-                    onChange={normalisedChange("subreddits", setFilter)}
+                    onChange={(event) => setFilter(event.currentTarget.value)}
                   />
                   <Button
                     variant="default"
@@ -398,7 +407,7 @@ export function Editor({ id }: { id: string }) {
                     </Button>
                   </Group>
                 </Group>
-                {selected.length > 0 && (
+                {transferOpen && (
                   <Card withBorder>
                     <Stack gap="sm">
                       <Autocomplete
@@ -410,7 +419,7 @@ export function Editor({ id }: { id: string }) {
                         data={destinations}
                         disabled={Boolean(busy)}
                         value={destination}
-                        onChange={(value) => setDestination(value.trim())}
+                        onChange={setDestination}
                       />
                       <Group gap="sm">
                         <Button
