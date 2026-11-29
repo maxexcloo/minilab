@@ -121,7 +121,7 @@ function storeKnownLists(names: string[]) {
   }
 }
 
-/** Lists this browser has opened, folded to their lowercase keys. */
+/** Original spellings can identify legacy hashed records. */
 export let knownLists = readKnownLists();
 
 export function rememberList(name: string, populated: boolean) {
@@ -131,23 +131,27 @@ export function rememberList(name: string, populated: boolean) {
   storeKnownLists(knownLists);
 }
 
-// Original spellings identify legacy hashed records before the browser history is folded.
-export async function normaliseKnownLists() {
-  if (!knownLists.length) return;
-  try {
-    const normalised: string[] = [];
-    for (let offset = 0; offset < knownLists.length; offset += normaliseListBatchSize) {
-      const response = await fetch("/api/normalise-lists", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ names: knownLists.slice(offset, offset + normaliseListBatchSize) }),
-      });
-      if (!response.ok) throw new Error("Could not normalise saved lists.");
-      normalised.push(...(await response.json()).names);
-    }
-    knownLists = [...new Set(normalised)].sort();
-    storeKnownLists(knownLists);
-  } catch {
-    // Retain original spellings for a later migration attempt if a request fails.
+export async function normaliseKnownLists(name?: string) {
+  const snapshot = knownLists;
+  const names = name
+    ? snapshot.filter((value) => value !== name && value.toLowerCase() === name)
+    : snapshot;
+  if (!names.length) return;
+  const normalised: string[] = [];
+  for (let offset = 0; offset < names.length; offset += normaliseListBatchSize) {
+    const response = await fetch("/api/normalise-lists", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ names: names.slice(offset, offset + normaliseListBatchSize) }),
+    });
+    if (!response.ok) throw new Error("Could not check saved lists. Try again.");
+    normalised.push(...(await response.json()).names);
   }
+  // A save while history is loading can make the response stale.
+  if (knownLists !== snapshot) return;
+  const checked = new Set(names);
+  knownLists = [
+    ...new Set([...snapshot.filter((value) => !checked.has(value)), ...normalised]),
+  ].sort();
+  storeKnownLists(knownLists);
 }
