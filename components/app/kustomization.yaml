@@ -5,7 +5,7 @@ resources:
 configurations:
   - name-reference.yaml
 patches:
-  # The target selects every HelmRelease; the patch's name is a placeholder.
+  # Patch targets select by kind, so names are placeholders.
   - target:
       kind: HelmRelease
     patch: |-
@@ -39,6 +39,17 @@ patches:
                 - name: private
                   namespace: networking
                   sectionName: websecure
+  - target:
+      kind: Namespace
+    patch: |-
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: app
+        labels:
+          pod-security.kubernetes.io/audit: restricted
+          pod-security.kubernetes.io/enforce: restricted
+          pod-security.kubernetes.io/warn: restricted
 replacements:
   - source:
       kind: Namespace
