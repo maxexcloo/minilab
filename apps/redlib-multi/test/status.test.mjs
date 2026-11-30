@@ -75,6 +75,7 @@ test("recognises Redlib markers with extra attributes and whitespace", () => {
 test("checks a fixed Redlib origin, caches results and preserves lists", async () => {
   using directory = mkdtempDisposableSync(join(tmpdir(), "redlib-status-"));
   let calls = 0;
+  let cancelled = false;
   await using server = createApp({
     dataDirectory: directory.path,
     redlibUrl: "https://feed.example",
@@ -85,7 +86,15 @@ test("checks a fixed Redlib origin, caches results and preserves lists", async (
       assert.equal(options.redirect, "error");
       const name = new URL(url).pathname.slice(3);
       if (name === "offline") throw new Error("Network unavailable");
-      if (name === "limited") return new Response("banned", { status: 429 });
+      if (name === "limited")
+        return new Response(
+          new ReadableStream({
+            cancel() {
+              cancelled = true;
+            },
+          }),
+          { status: 429 },
+        );
       return new Response(`<div id="error"><h1>r/${name} has been banned from Reddit</h1></div>`);
     },
   });
@@ -118,6 +127,7 @@ test("checks a fixed Redlib origin, caches results and preserves lists", async (
   assert.deepEqual(await (await check("limited")).json(), {
     status: "unknown",
   });
+  assert.equal(cancelled, true);
   assert.deepEqual(await (await fetch(`${base}/api/lists/test`)).json(), {
     revision: 1,
     subreddits: ["example"],

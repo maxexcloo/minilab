@@ -8,7 +8,6 @@ import {
   listName,
   normaliseListBatchSize,
   normaliseSubreddits,
-  redsimDataUrl,
   reservedList,
   subredditName,
   unknownStatusCacheSeconds,
@@ -175,7 +174,7 @@ export function createApp({
     const nonce = randomBytes(16).toString("base64");
     response.setHeader(
       "Content-Security-Policy",
-      `default-src 'none'; connect-src 'self' ${redsimDataUrl}; font-src data:; img-src 'self' data:; script-src 'self'; style-src 'self' 'nonce-${nonce}'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+      `default-src 'none'; connect-src 'self'; font-src data:; img-src 'self' data:; script-src 'self'; style-src 'self' 'nonce-${nonce}'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
     );
     response.setHeader("Referrer-Policy", "no-referrer");
     response.setHeader("X-Content-Type-Options", "nosniff");
@@ -222,6 +221,7 @@ export function createApp({
           });
           if (upstream.status !== 429 && upstream.status < 500)
             status = subredditStatus(await upstream.text(), name);
+          else await upstream.body?.cancel();
         } catch {
           // A timeout, network block or upstream failure cannot establish a ban.
         }
