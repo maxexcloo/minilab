@@ -32,6 +32,16 @@ jobs:
         run: npm ci
       - name: Run Checks
         run: mise run check
+      - name: Upload Checked Bundles
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: error
+          name: checked-bundles
+          path: |
+            apps/*/dist/
+            templates/*/dist/
+          retention-days: 1
 
   publish:
     name: Publish
@@ -49,12 +59,11 @@ jobs:
       - name: Set Up Shared Tools & Tasks
         uses: maxexcloo/dotfiles/.github/actions/mise@main
         with:
-          project-tools: true
-          tools: node@26
-      - name: Install Dependencies
-        run: npm ci
-      - name: Build Bundles
-        run: mise run build
+          tools: flux2
+      - name: Download Checked Bundles
+        uses: actions/download-artifact@v8
+        with:
+          name: checked-bundles
       - name: Log In to GHCR
         uses: docker/login-action@v4
         with:
@@ -64,6 +73,5 @@ jobs:
       - name: Publish Artifact
         run: >-
           flux push artifact "oci://ghcr.io/$GITHUB_REPOSITORY:main" --path=.
-          --add-ignore-paths=node_modules/
           --revision="$GITHUB_REF_NAME@sha1:$GITHUB_SHA"
           --source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
