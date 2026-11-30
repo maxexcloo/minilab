@@ -18,7 +18,7 @@ spec:
               HOST: 0.0.0.0
               PORT: "3000"
               REDLIB_CHECK_URL: ${REDLIB_CHECK_URL}
-              REDLIB_STUDIO_URL: ${REDLIB_STUDIO_URL}
+              REDLIB_STUDIO_URL: "${REDLIB_STUDIO_URL:=}"
               REDLIB_URL: ${REDLIB_URL}
             image: &node
               repository: node
