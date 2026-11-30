@@ -1,10 +1,11 @@
 # Minilab
 
 - Keep each app in `apps/<name>`: its browser source in `web/` built into an
-  untracked `dist/`, a small `server.mjs` only when needed, and native
+  untracked `dist/`, backend source only when needed, and native
   Kubernetes resources beside it: `deploy.yaml` holds the resources and
   `kustomization.yaml` mounts the assets. Apps share the root npm package,
-  `vite.config.ts` and `ui/`; add no per-app package, Docker build or Mise task.
+  `vite.config.ts` and `ui/`. Redlib Multi builds a Go image for its
+  PocketBase backend. Keep browser builds and checks in the root tasks.
 - Name the Namespace after the retained deployment name, set the same name as
   the kustomization's `namespace` and include `components/app`. Write `app` as
   the placeholder HelmRelease and NetworkPolicy name; the component derives

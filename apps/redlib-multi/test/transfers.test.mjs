@@ -1,35 +1,22 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import { mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { createApp } from "../server.mjs";
+import { startServer } from "./server.mjs";
 
 test("copies and moves selected entries atomically without overwriting either list", async () => {
   using directory = mkdtempDisposableSync(join(tmpdir(), "redlib-transfers-"));
-  let server;
-  let base;
-  async function start() {
-    server = createApp({
-      dataDirectory: directory.path,
-      redlibUrl: "https://feed.example",
-      checkUrl: "http://redlib.example:8080",
-    });
-    await once(server.listen(0, "127.0.0.1"), "listening");
-    base = `http://127.0.0.1:${server.address().port}/api/lists`;
-  }
-  const stop = () => new Promise((resolve) => server.close(resolve));
-  const get = async (name) => (await fetch(`${base}/${name}`)).json();
+  let server = await startServer(directory.path);
+  const get = async (name) => (await fetch(`${server.base}/api/lists/${name}`)).json();
   const write = (path, method, body, headers = {}) =>
-    fetch(`${base}/${path}`, {
+    fetch(`${server.base}/api/lists/${path}`, {
       method,
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body),
     });
   const transfer = (body, headers) => write("source/transfer", "POST", body, headers);
-  await start();
   try {
     await write("source", "PUT", {
       revision: 0,
@@ -103,27 +90,22 @@ test("copies and moves selected entries atomically without overwriting either li
     database.exec("DROP TRIGGER reject_source_update");
     database.close();
     assert.equal((await transfer(move)).status, 200);
-    await stop();
-    await start();
+    await server[Symbol.asyncDispose]();
+    server = await startServer(directory.path);
     assert.deepEqual(await get("source"), { revision: 3, subreddits: [] });
     assert.deepEqual(await get("new-target"), {
       revision: 1,
       subreddits: ["melbourne"],
     });
   } finally {
-    await stop();
+    await server[Symbol.asyncDispose]();
   }
 });
 
 test("deletes empty lists while preserving stale-edit protection after recreation", async () => {
   using directory = mkdtempDisposableSync(join(tmpdir(), "redlib-empty-"));
-  await using server = createApp({
-    dataDirectory: directory.path,
-    redlibUrl: "https://feed.example",
-    checkUrl: "http://redlib.example:8080",
-  });
-  await once(server.listen(0, "127.0.0.1"), "listening");
-  const url = `http://127.0.0.1:${server.address().port}/api/lists/example`;
+  await using server = await startServer(directory.path);
+  const url = server.base + "/api/lists/example";
   const put = (revision, subreddits) =>
     fetch(url, {
       method: "PUT",

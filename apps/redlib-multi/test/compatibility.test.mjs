@@ -1,61 +1,31 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempDisposableSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { createServer } from "node:net";
-import { setTimeout } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { createApp } from "../server.mjs";
 import { multiredditUrl } from "../subreddits.mjs";
-
-test("imports the server from standard input without starting it", () => {
-  const moduleUrl = new URL("../server.mjs", import.meta.url);
-  const result = spawnSync(process.execPath, ["--input-type=module", "-"], {
-    encoding: "utf8",
-    input: `import { createApp } from ${JSON.stringify(moduleUrl.href)}; console.log(typeof createApp);`,
-    timeout: 10000,
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), "function");
-});
-
-test("requires a configured Redlib endpoint before opening storage", () => {
-  assert.throws(
-    () =>
-      createApp({
-        checkUrl: "http://redlib.example:8080",
-        dataDirectory: join(tmpdir(), "redlib-multi-unopened"),
-        redlibUrl: "",
-      }),
-    { code: "ERR_INVALID_URL" },
-  );
-});
+import { serverBinary, serverDirectory, serverEnvironment, startServer } from "./server.mjs";
 
 test("fails startup when any setting is missing or empty", () => {
   using directory = mkdtempDisposableSync(join(tmpdir(), "redlib-multi-settings-"));
-  const settings = {
-    DATA_DIRECTORY: join(directory.path, "data"),
-    HOST: "127.0.0.1",
-    PORT: "0",
-    REDLIB_CHECK_URL: "http://redlib.example:8080",
-    REDLIB_URL: "https://feed.example",
-  };
+  const dataDirectory = join(directory.path, "data");
+  const settings = serverEnvironment(dataDirectory);
   for (const name of Object.keys(settings))
     for (const value of [undefined, ""]) {
-      const env = { ...process.env, ...settings, [name]: value };
+      const env = { ...settings, [name]: value };
       if (value === undefined) delete env[name];
-      const result = spawnSync(
-        process.execPath,
-        [fileURLToPath(new URL("../server.mjs", import.meta.url))],
-        { encoding: "utf8", env, timeout: 10000 },
-      );
+      const result = spawnSync(serverBinary, [], {
+        cwd: serverDirectory,
+        encoding: "utf8",
+        env,
+        timeout: 10000,
+      });
       assert.notEqual(result.status, 0, name);
       assert.match(result.stderr, new RegExp(`${name} is required`));
+      assert.equal(existsSync(dataDirectory), false);
     }
 });
 
@@ -70,13 +40,8 @@ test("opens an original database and merges its mixed-case identity into the low
     .prepare("INSERT INTO lists VALUES (?, ?, ?)")
     .run(createHash("sha256").update(id).digest("hex"), JSON.stringify(["australia", "sydney"]), 7);
   database.close();
-  await using server = createApp({
-    dataDirectory: directory.path,
-    redlibUrl: "https://feed.example",
-    checkUrl: "http://redlib.example:8080",
-  });
-  await once(server.listen(0, "127.0.0.1"), "listening");
-  const base = `http://127.0.0.1:${server.address().port}`;
+  await using server = await startServer(directory.path);
+  const { base } = server;
   const first = await (await fetch(`${base}/api/lists/${id}`)).json();
   assert.deepEqual(first, {
     subreddits: ["australia", "sydney"],
@@ -108,45 +73,59 @@ test("opens an original database and merges its mixed-case identity into the low
   assert.match(home, /src="\/app\.js"/);
   assert.equal((await fetch(`${base}/server.mjs`)).status, 404);
   assert.equal((await fetch(`${base}/lists.sqlite`)).status, 404);
+  assert.equal((await fetch(`${base}/_/`)).status, 404);
+  assert.equal((await fetch(`${base}/api/collections`)).status, 404);
   assert.equal((await fetch(`${base}/invalid/list`)).status, 404);
 });
 
-test("starts normally through a Kubernetes-style source symlink", async () => {
-  using directory = mkdtempDisposableSync(join(tmpdir(), "redlib-multi-source-"));
-  const entry = join(directory.path, "server.mjs");
-  symlinkSync(fileURLToPath(new URL("../server.mjs", import.meta.url)), entry);
-  const reservation = createServer();
-  await once(reservation.listen(0, "127.0.0.1"), "listening");
-  const port = reservation.address().port;
-  await new Promise((resolve) => reservation.close(resolve));
-  const child = spawn(process.execPath, [entry], {
-    env: {
-      ...process.env,
-      DATA_DIRECTORY: join(directory.path, "data"),
-      HOST: "127.0.0.1",
-      PORT: String(port),
-      REDLIB_CHECK_URL: "http://redlib.example:8080",
-      REDLIB_URL: "https://feed.example",
-    },
-    stdio: "ignore",
+test("serves the browser bundle from Kubernetes-style file mounts", async () => {
+  using directory = mkdtempDisposableSync(join(tmpdir(), "redlib-multi-assets-"));
+  const dist = join(directory.path, "dist");
+  mkdirSync(dist);
+  for (const file of ["app.css", "app.js", "index.html", "third-party-licences.txt"])
+    symlinkSync(join(serverDirectory, "dist", file), join(dist, file));
+  await using server = await startServer(join(directory.path, "data"), {}, directory.path);
+  const response = await fetch(server.base);
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /src="\/app\.js"/);
+  assert.equal((await fetch(server.base + "/app.js")).status, 200);
+});
+
+test("backs up committed lists and deletion revisions from an open WAL database", () => {
+  using directory = mkdtempDisposableSync(join(tmpdir(), "redlib-multi-backup-"));
+  const source = join(directory.path, "lists.sqlite");
+  const destination = join(directory.path, "backup.sqlite");
+  using writer = new DatabaseSync(source);
+  writer.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA wal_autocheckpoint = 0;
+    CREATE TABLE lists (id TEXT PRIMARY KEY, subreddits TEXT NOT NULL, revision INTEGER NOT NULL);
+    CREATE TABLE deleted_lists (id TEXT PRIMARY KEY, revision INTEGER NOT NULL);
+    INSERT INTO lists VALUES ('existing', '["sydney"]', 7);
+    INSERT INTO deleted_lists VALUES ('deleted', 9);
+    BEGIN IMMEDIATE;
+    UPDATE lists SET revision = 8;
+  `);
+  const result = spawnSync(serverBinary, ["snapshot", source, destination], {
+    encoding: "utf8",
+    timeout: 10000,
   });
-  try {
-    let healthy = false;
-    for (let attempt = 0; attempt < 30 && child.exitCode === null; attempt++) {
-      try {
-        const response = await fetch(`http://127.0.0.1:${port}/health`, {
-          signal: AbortSignal.timeout(300),
-        });
-        healthy = response.ok;
-        if (healthy) break;
-      } catch {}
-      await setTimeout(100);
-    }
-    assert.ok(healthy, `Symlinked server did not start (exit ${child.exitCode}).`);
-  } finally {
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill();
-      await once(child, "exit");
-    }
-  }
+  assert.equal(result.status, 0, result.stderr);
+  using backup = new DatabaseSync(destination, { readOnly: true });
+  assert.deepEqual(
+    { ...backup.prepare("SELECT * FROM lists").get() },
+    {
+      id: "existing",
+      revision: 7,
+      subreddits: '["sydney"]',
+    },
+  );
+  assert.deepEqual(
+    { ...backup.prepare("SELECT * FROM deleted_lists").get() },
+    {
+      id: "deleted",
+      revision: 9,
+    },
+  );
+  writer.exec("ROLLBACK");
 });

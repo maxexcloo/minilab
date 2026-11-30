@@ -10,9 +10,6 @@ spec:
         strategy: Recreate
         containers:
           app:
-            command:
-              - node
-              - /app/server.mjs
             env:
               DATA_DIRECTORY: /data
               HOST: 0.0.0.0
@@ -20,9 +17,9 @@ spec:
               REDLIB_CHECK_URL: ${REDLIB_CHECK_URL}
               REDLIB_STUDIO_URL: "${REDLIB_STUDIO_URL:=}"
               REDLIB_URL: ${REDLIB_URL}
-            image: &node
-              repository: node
-              tag: 26.13.1-alpine3.24
+            image: &runtime
+              repository: ghcr.io/maxexcloo/minilab
+              tag: redlib-multi-1.0.0
             probes:
               liveness: &probe
                 enabled: true
@@ -54,16 +51,11 @@ spec:
           successfulJobsHistory: 1
         initContainers:
           snapshot:
-            command:
-              - node
-              - --input-type=module
-              - --eval
-              - >-
-                import { backup, DatabaseSync } from "node:sqlite";
-                const database = new DatabaseSync("/data/lists.sqlite");
-                await backup(database, "/backup/lists.sqlite");
-                database.close();
-            image: *node
+            args:
+              - snapshot
+              - /data/lists.sqlite
+              - /backup/lists.sqlite
+            image: *runtime
             securityContext: *securityContext
         containers:
           restic:
@@ -148,12 +140,6 @@ spec:
               - path: /app/dist/third-party-licences.txt
                 readOnly: true
                 subPath: third-party-licences.txt
-              - path: /app/server.mjs
-                readOnly: true
-                subPath: server.mjs
-              - path: /app/subreddits.mjs
-                readOnly: true
-                subPath: subreddits.mjs
       temporary:
         type: emptyDir
         advancedMounts:

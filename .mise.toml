@@ -3,6 +3,7 @@ _.path = ["node_modules/.bin"]
 
 [tools]
 flux2 = "latest"
+go = "latest"
 kubectl = "latest"
 
 # Development
@@ -54,4 +55,16 @@ run = "oxlint --deny-warnings"
 
 [tasks.test]
 depends = ["build"]
-run = "node --test"
+run = '''
+set -eu
+app=apps/redlib-multi
+unformatted=$(gofmt -l "$app"/*.go)
+if [ -n "$unformatted" ]; then
+  printf 'Run gofmt on:\n%s\n' "$unformatted" >&2
+  exit 1
+fi
+test_dir=$(mktemp -d)
+trap 'rm -rf "$test_dir"' EXIT
+go -C "$app" build -o "$test_dir/redlib-multi" .
+REDLIB_MULTI_BINARY="$test_dir/redlib-multi" node --test "$app"/test/*.test.mjs
+'''

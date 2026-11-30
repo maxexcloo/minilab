@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { once } from "node:events";
 import { mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { createApp } from "../server.mjs";
+import { startServer } from "./server.mjs";
 
 const key = (name) => createHash("sha256").update(name).digest("hex");
 
@@ -15,13 +14,8 @@ test("ordinary list reads need no writer lock and preserve existing aliases", as
   using database = new DatabaseSync(join(directory.path, "lists.sqlite"));
   database.exec("CREATE TABLE list_aliases (id TEXT PRIMARY KEY, canonical_id TEXT NOT NULL)");
   database.prepare("INSERT INTO list_aliases VALUES (?, ?)").run(key("Travel"), key("travel"));
-  await using server = createApp({
-    dataDirectory: directory.path,
-    redlibUrl: "https://feed.example",
-    checkUrl: "http://redlib.example:8080",
-  });
-  await once(server.listen(0, "127.0.0.1"), "listening");
-  const base = `http://127.0.0.1:${server.address().port}`;
+  await using server = await startServer(directory.path);
+  const { base } = server;
   database.exec("BEGIN IMMEDIATE");
   for (const [path, method] of [
     ["/api/lists/travel", "GET"],
@@ -59,13 +53,8 @@ test("atomically merges legacy case variants, retains unrecognised lists and rej
   seed("TRAVEL", ["melbourne", "sydney"], 3);
   seed("travel", ["perth", "australia"], 2);
   seed("Unseen", ["brisbane"], 4);
-  await using server = createApp({
-    dataDirectory: directory.path,
-    redlibUrl: "https://feed.example",
-    checkUrl: "http://redlib.example:8080",
-  });
-  await once(server.listen(0, "127.0.0.1"), "listening");
-  const base = `http://127.0.0.1:${server.address().port}`;
+  await using server = await startServer(directory.path);
+  const { base } = server;
   const get = async (name) => (await fetch(`${base}/api/lists/${name}`)).json();
   const response = await fetch(`${base}/api/normalise-lists`, {
     method: "POST",
@@ -138,13 +127,8 @@ test("merging more than 1,000 entries preserves them and still allows removals",
         key(name),
         JSON.stringify(Array.from({ length: 1000 }, (_, index) => `${prefix}_${index}`)),
       );
-  await using server = createApp({
-    dataDirectory: directory.path,
-    redlibUrl: "https://feed.example",
-    checkUrl: "http://redlib.example:8080",
-  });
-  await once(server.listen(0, "127.0.0.1"), "listening");
-  const url = `http://127.0.0.1:${server.address().port}/api/lists/Large`;
+  await using server = await startServer(directory.path);
+  const url = server.base + "/api/lists/Large";
   const merged = await (await fetch(url)).json();
   assert.equal(merged.subreddits.length, 2000);
   const response = await fetch(url, {

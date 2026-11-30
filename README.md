@@ -8,12 +8,13 @@ Small self-hosted tools. Each app lives in `apps/<name>` and is published at
 To run [Redlib Multi](apps/redlib-multi) locally, first
 [build the interfaces](#build-the-interfaces) with the Node.js version in
 `package.json`'s `engines`. Set `DATA_DIRECTORY` (such as
-`apps/redlib-multi/data`), `HOST`, `PORT`, `REDLIB_URL` to your Redlib origin
+`data`, relative to the app directory), `HOST`, `PORT`, `REDLIB_URL` to your Redlib origin
 and `REDLIB_CHECK_URL` to the origin the server uses for status checks, then run
-`node apps/redlib-multi/server.mjs` and open `http://<HOST>:<PORT>`.
+`go -C apps/redlib-multi run .` and open `http://<HOST>:<PORT>`.
 
 With the [shared Mise configuration](https://github.com/maxexcloo/dotfiles#shared-tools--tasks)
-installed and `npm ci` run, use `mise run check` to check the project locally.
+installed and `npm ci` run, use `mise run check` to check the project locally. For a backend change, bump the image tag in Redlib Multi's
+deployment and run the Check workflow on the branch to publish it before merging.
 
 ## Add An App
 

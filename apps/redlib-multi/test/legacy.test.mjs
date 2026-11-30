@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
 import { mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { multiredditUrl, normaliseSubreddits } from "../subreddits.mjs";
-import { createApp } from "../server.mjs";
+import { startServer } from "./server.mjs";
 
 test("normalises names, links and multi links without retaining duplicates", () => {
   assert.deepEqual(
@@ -24,26 +23,15 @@ test("normalises names, links and multi links without retaining duplicates", () 
 
 test("saves isolated lists, rejects stale edits and survives restarts", async () => {
   using directory = mkdtempDisposableSync(join(tmpdir(), "redlib-multi-"));
-  let server;
-  async function start() {
-    server = createApp({
-      dataDirectory: directory.path,
-      redlibUrl: "https://feed.example",
-      checkUrl: "http://redlib.example:8080",
-    });
-    await once(server.listen(0, "127.0.0.1"), "listening");
-    return `http://127.0.0.1:${server.address().port}`;
-  }
-  const stop = () => server[Symbol.asyncDispose]();
-  let base = await start();
+  let server = await startServer(directory.path);
   const put = (id, body, headers = {}) =>
-    fetch(`${base}/api/lists/${id}`, {
+    fetch(`${server.base}/api/lists/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body),
     });
   try {
-    assert.deepEqual(await (await fetch(`${base}/api/lists/mysecret`)).json(), {
+    assert.deepEqual(await (await fetch(`${server.base}/api/lists/mysecret`)).json(), {
       revision: 0,
       subreddits: [],
     });
@@ -56,7 +44,7 @@ test("saves isolated lists, rejects stale edits and survives restarts", async ()
       revision: 1,
       subreddits: ["australia", "sydney"],
     });
-    assert.deepEqual(await (await fetch(`${base}/api/lists/anothersecret`)).json(), {
+    assert.deepEqual(await (await fetch(`${server.base}/api/lists/anothersecret`)).json(), {
       revision: 0,
       subreddits: [],
     });
@@ -78,24 +66,24 @@ test("saves isolated lists, rejects stale edits and survives restarts", async ()
       403,
     );
     assert.equal((await put("mysecret", { revision: 1, subreddits: ["sydney"] })).status, 200);
-    const page = await fetch(`${base}/mysecret`);
+    const page = await fetch(`${server.base}/mysecret`);
     assert.equal(page.status, 200);
     assert.equal(page.headers.get("referrer-policy"), "no-referrer");
     assert.match(await page.text(), /Redlib Multi/);
-    assert.equal((await fetch(`${base}/api/lists/secret/other`)).status, 404);
-    assert.equal((await fetch(`${base}/app.css`)).status, 200);
-    await stop();
-    base = await start();
-    assert.deepEqual(await (await fetch(`${base}/api/lists/mysecret`)).json(), {
+    assert.equal((await fetch(`${server.base}/api/lists/secret/other`)).status, 404);
+    assert.equal((await fetch(`${server.base}/app.css`)).status, 200);
+    await server[Symbol.asyncDispose]();
+    server = await startServer(directory.path);
+    assert.deepEqual(await (await fetch(`${server.base}/api/lists/mysecret`)).json(), {
       revision: 2,
       subreddits: ["sydney"],
     });
     assert.equal((await put("mysecret", { revision: 2, subreddits: [] })).status, 200);
-    assert.deepEqual(await (await fetch(`${base}/api/lists/mysecret`)).json(), {
+    assert.deepEqual(await (await fetch(`${server.base}/api/lists/mysecret`)).json(), {
       revision: 3,
       subreddits: [],
     });
   } finally {
-    await stop();
+    await server[Symbol.asyncDispose]();
   }
 });
