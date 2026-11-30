@@ -1,0 +1,262 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: app
+spec:
+  values:
+    controllers:
+      main:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            env: &adminEnvironment
+              POCKETBASE_ADMIN_EMAIL: admin@pocketbase.invalid
+            envFrom: &adminSecret
+              - secretRef:
+                  name: admin
+            image:
+              repository: ghcr.io/maxexcloo/minilab
+              tag: pocketbase-0.43.0
+            probes:
+              liveness: &probe
+                enabled: true
+                path: /health
+                port: 8090
+                type: HTTP
+              readiness: *probe
+            resources:
+              limits:
+                memory: 192Mi
+              requests:
+                cpu: 10m
+                memory: 32Mi
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+      backup:
+        type: cronjob
+        cronjob:
+          schedule: 24 4 * * *
+          concurrencyPolicy: Forbid
+          backoffLimit: 1
+          failedJobsHistory: 1
+          successfulJobsHistory: 1
+        initContainers:
+          snapshot:
+            command:
+              - node
+              - /backup-source/snapshot.mjs
+            env:
+              <<: *adminEnvironment
+              POCKETBASE_URL: http://pocketbase:8090
+            envFrom: *adminSecret
+            image:
+              repository: node
+              tag: 26.13.1-alpine3.24
+            securityContext: *securityContext
+        containers:
+          restic:
+            command:
+              - /bin/sh
+              - -ec
+              - |
+                restic cat config >/dev/null || {
+                  status=$?
+                  [ "$status" -eq 10 ] || exit "$status"
+                  restic init
+                }
+                restic backup --host pocketbase /backup
+                restic forget --keep-within 14d --prune
+            env:
+              AWS_DEFAULT_REGION: us-east-1
+              HOME: /tmp
+            envFrom:
+              - secretRef:
+                  name: backup
+            image:
+              repository: docker.io/restic/restic
+              tag: 0.20.0
+            resources:
+              limits:
+                memory: 512Mi
+              requests:
+                cpu: 10m
+                memory: 64Mi
+            securityContext: *securityContext
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+    persistence:
+      backup:
+        type: emptyDir
+        advancedMounts:
+          backup:
+            restic:
+              - path: /backup
+                readOnly: true
+            snapshot:
+              - path: /backup
+      data:
+        existingClaim: data
+        type: persistentVolumeClaim
+        advancedMounts:
+          backup:
+            snapshot:
+              - path: /pb/pb_data
+                readOnly: true
+          main:
+            app:
+              - path: /pb/pb_data
+      source:
+        name: source
+        type: configMap
+        advancedMounts:
+          backup:
+            snapshot:
+              - path: /backup-source/snapshot.mjs
+                readOnly: true
+                subPath: snapshot.mjs
+          main:
+            app:
+              - path: /pb/pb_hooks/bootstrap.pb.js
+                readOnly: true
+                subPath: bootstrap.pb.js
+      temporary:
+        type: emptyDir
+        advancedMounts:
+          backup:
+            restic:
+              - path: /tmp
+          main:
+            app:
+              - path: /tmp
+    route:
+      private:
+        annotations:
+          gethomepage.dev/description: Shared App Data & Accounts
+          gethomepage.dev/icon: sh-pocketbase
+          gethomepage.dev/name: &displayName "Minilab: PocketBase"
+          onepassword.excloo.dev/item: *displayName
+    service:
+      main:
+        controller: main
+        ports:
+          http:
+            port: 8090
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: admin
+  annotations:
+    onepassword.excloo.dev/generate-fields: password
+    onepassword.excloo.dev/item: &item "Minilab: PocketBase"
+spec:
+  refreshInterval: 1h
+  data:
+    - remoteRef:
+        key: *item
+        property: password
+      secretKey: POCKETBASE_ADMIN_PASSWORD
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: admin
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: backup
+  annotations:
+    onepassword.excloo.dev/item: &backupItem "Minilab: Backups"
+spec:
+  refreshInterval: 1h
+  data:
+    - remoteRef:
+        key: *backupItem
+        property: object-storage-access-key-id
+      secretKey: AWS_ACCESS_KEY_ID
+    - remoteRef:
+        key: *backupItem
+        property: object-storage-secret-access-key
+      secretKey: AWS_SECRET_ACCESS_KEY
+    - remoteRef:
+        key: *backupItem
+        property: object-storage-endpoint
+      secretKey: ENDPOINT
+    - remoteRef:
+        key: *backupItem
+        property: restic-password
+      secretKey: RESTIC_PASSWORD
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: backup
+    template:
+      mergePolicy: Merge
+      data:
+        RESTIC_REPOSITORY: "s3:{{ .ENDPOINT }}/${MINILAB_BACKUP_BUCKET}/pocketbase"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pocketbase
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    gateway.excloo.dev/private-access: "true"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: local-path
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: app
+spec:
+  egress: []
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: networking
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/controller: backup
+      ports:
+        - port: 8090
+          protocol: TCP
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/controller: main
+      app.kubernetes.io/name: app
+  policyTypes:
+    - Egress
+    - Ingress

@@ -5,6 +5,7 @@
   Kubernetes resources beside it: `deploy.yaml` holds the resources and
   `kustomization.yaml` mounts the assets. Apps share the root npm package,
   `vite.config.ts` and `ui/`; add no per-app package, Docker build or Mise task.
+  The shared PocketBase service packages the upstream standalone binary.
 - Name the Namespace after the retained deployment name, set the same name as
   the kustomization's `namespace` and include `components/app`. Write `app` as
   the placeholder HelmRelease and NetworkPolicy name; the component derives
