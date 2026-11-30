@@ -1,5 +1,4 @@
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin, type Rolldown } from "vite";
 
@@ -22,7 +21,7 @@ function packaging(): Plugin {
 // each app's ConfigMap file lists stable, and fonts are inlined so the build is four files.
 export default defineConfig({
   plugins: [react(), packaging()],
-  resolve: { alias: { "@ui": resolve("ui") } },
+  resolve: { tsconfigPaths: true },
   build: {
     assetsInlineLimit: () => true,
     chunkSizeWarningLimit: 900,
