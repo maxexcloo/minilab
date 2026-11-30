@@ -157,7 +157,7 @@ kind: ExternalSecret
 metadata:
   name: admin
   annotations:
-    onepassword.excloo.dev/constants: '{"username":"admin@pocketbase.invalid"}'
+    onepassword.excloo.dev/constants: '{"username":"max@excloo.com"}'
     onepassword.excloo.dev/generate-fields: password
     onepassword.excloo.dev/item: &item "Minilab: PocketBase"
 spec:
