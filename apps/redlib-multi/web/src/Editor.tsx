@@ -31,7 +31,6 @@ import {
   maxListNameLength,
   multiredditUrl,
   normaliseSubreddits,
-  redsimUrl,
   reservedList,
   unknownStatusCacheSeconds,
 } from "../../subreddits.mjs";
@@ -48,9 +47,8 @@ import {
   type List,
   type Status,
 } from "./api";
-import { Suggestions } from "./Suggestions";
 
-type Action = "add" | "copy" | "move" | "remove" | "suggestion";
+type Action = "add" | "copy" | "move" | "remove";
 
 const statusBadges: Record<Status, [label: string, colour: string]> = {
   available: ["Available", "green"],
@@ -83,9 +81,7 @@ export function Editor({ id }: { id: string }) {
   const [checking, setChecking] = useState<AbortController>();
   const table = useRef<HTMLTableSectionElement>(null);
   const addInput = useRef<HTMLInputElement>(null);
-  const suggestions = useRef<HTMLDivElement>(null);
-  // Where focus and scroll should land once a save that removes or adds rows has rendered.
-  const restore = useRef<{ remove?: number; suggestion?: number; top?: number }>(undefined);
+  const removedIndex = useRef<number>(undefined);
 
   const loading = !list && !notice;
   const subreddits = list?.subreddits ?? [];
@@ -126,24 +122,13 @@ export function Editor({ id }: { id: string }) {
   }, [transferOpen]);
 
   useLayoutEffect(() => {
-    const target = restore.current;
-    if (busy || !target) return;
-    restore.current = undefined;
-    if (target.remove !== undefined) {
-      const buttons = table.current?.querySelectorAll<HTMLButtonElement>("[data-remove]") ?? [];
-      (buttons[Math.min(target.remove, buttons.length - 1)] ?? addInput.current)?.focus({
-        preventScroll: true,
-      });
-    }
-    if (target.suggestion !== undefined && target.top !== undefined && suggestions.current) {
-      const buttons = suggestions.current.querySelectorAll<HTMLButtonElement>("[data-suggestion]");
-      buttons[Math.min(target.suggestion, buttons.length - 1)]?.focus({ preventScroll: true });
-      // The saved list grows above suggestions; keep the same place in the viewport.
-      window.scrollBy({
-        top: suggestions.current.getBoundingClientRect().top - target.top,
-        behavior: "instant",
-      });
-    }
+    const index = removedIndex.current;
+    if (busy || index === undefined) return;
+    removedIndex.current = undefined;
+    const buttons = table.current?.querySelectorAll<HTMLButtonElement>("[data-remove]") ?? [];
+    (buttons[Math.min(index, buttons.length - 1)] ?? addInput.current)?.focus({
+      preventScroll: true,
+    });
   }, [busy, list]);
 
   function failed(error: unknown) {
@@ -510,7 +495,7 @@ export function Editor({ id }: { id: string }) {
                                   component="a"
                                   size="xs"
                                   variant="subtle"
-                                  href={`${redsimUrl}#!?q=${encodeURIComponent(name)}`}
+                                  href={`https://anvaka.github.io/redsim/#!?q=${encodeURIComponent(name)}`}
                                   target="_blank"
                                   rel="noreferrer noopener"
                                   aria-label={`Similar to r/${name}`}
@@ -525,7 +510,7 @@ export function Editor({ id }: { id: string }) {
                                   disabled={Boolean(busy)}
                                   aria-label={`Remove r/${name}`}
                                   onClick={() => {
-                                    restore.current = { remove: index };
+                                    removedIndex.current = index;
                                     void save(
                                       subreddits.filter((value) => value !== name),
                                       "remove",
@@ -545,20 +530,6 @@ export function Editor({ id }: { id: string }) {
               </Stack>
             </Stack>
           </Card>
-          <Stack ref={suggestions}>
-            <Suggestions
-              subreddits={subreddits}
-              busy={Boolean(busy)}
-              onChecked={refresh}
-              onAdd={(name, index) => {
-                restore.current = {
-                  suggestion: index,
-                  top: suggestions.current?.getBoundingClientRect().top,
-                };
-                void save([...new Set([...subreddits, name])].sort(), "suggestion");
-              }}
-            />
-          </Stack>
         </>
       )}
     </Stack>

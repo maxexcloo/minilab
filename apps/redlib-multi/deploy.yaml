@@ -70,7 +70,11 @@ spec:
               - /bin/sh
               - -ec
               - |
-                restic cat config >/dev/null 2>&1 || restic init
+                restic cat config >/dev/null || {
+                  status=$?
+                  [ "$status" -eq 10 ] || exit "$status"
+                  restic init
+                }
                 restic backup --host redlib-multi /backup
                 restic forget --keep-within 14d --prune
             env:

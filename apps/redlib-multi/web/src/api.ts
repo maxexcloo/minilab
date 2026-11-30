@@ -1,4 +1,4 @@
-import { listName, normaliseListBatchSize, redsimDataUrl } from "../../subreddits.mjs";
+import { listName, normaliseListBatchSize } from "../../subreddits.mjs";
 
 export type Status = "available" | "banned" | "private" | "restricted" | "unknown";
 export type List = { revision: number; subreddits: string[] };
@@ -78,25 +78,6 @@ export function checkSubreddit(name: string, signal?: AbortSignal): Promise<Stat
 }
 
 export const needsCheck = (name: string) => !statuses.has(name) || statuses.get(name) === "unknown";
-
-export async function loadRedsim() {
-  const options: RequestInit = {
-    credentials: "omit",
-    referrerPolicy: "no-referrer",
-    signal: AbortSignal.timeout(20000),
-  };
-  const [labels, links] = await Promise.all([
-    fetch(new URL("labels.json", redsimDataUrl), options).then((response) => {
-      if (!response.ok) throw new Error("Suggestions unavailable.");
-      return response.json() as Promise<string[]>;
-    }),
-    fetch(new URL("links.bin", redsimDataUrl), options).then((response) => {
-      if (!response.ok) throw new Error("Suggestions unavailable.");
-      return response.arrayBuffer();
-    }),
-  ]);
-  return { labels, links: new Int32Array(links) };
-}
 
 function readKnownLists(): string[] {
   try {
