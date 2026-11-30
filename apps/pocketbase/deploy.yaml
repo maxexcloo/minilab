@@ -11,11 +11,21 @@ spec:
         containers:
           app:
             env:
+              POCKETBASE_OIDC_CLIENT_ID: ${POCKETBASE_OIDC_CLIENT_ID}
+              POCKETBASE_OIDC_INTERNAL_URL: ${POCKETBASE_OIDC_INTERNAL_URL}
+              POCKETBASE_OIDC_ISSUER: ${POCKETBASE_OIDC_ISSUER}
+              POCKETBASE_PUBLIC_URL: https://app.invalid
+              POCKETBASE_SMTP_FROM: ${POCKETBASE_SMTP_FROM}
+              POCKETBASE_SMTP_HOST: smtp.resend.com
+              POCKETBASE_SMTP_PORT: "465"
               REDLIB_CHECK_URL: ${REDLIB_CHECK_URL}
               REDLIB_MULTI_HOST: pocketbase.pocketbase.svc.cluster.local
-            envFrom: &adminSecret
-              - secretRef:
+            envFrom:
+              - &adminSecret
+                secretRef:
                   name: admin
+              - secretRef:
+                  name: integrations
             image:
               repository: ghcr.io/maxexcloo/minilab
               tag: pocketbase-0.43.0-r1
@@ -53,7 +63,8 @@ spec:
               - /backup-source/snapshot.mjs
             env:
               POCKETBASE_URL: http://pocketbase:8090
-            envFrom: *adminSecret
+            envFrom:
+              - *adminSecret
             image:
               repository: node
               tag: 26.13.1-alpine3.24
@@ -132,6 +143,9 @@ spec:
               - path: /pb/pb_hooks/bootstrap.pb.js
                 readOnly: true
                 subPath: bootstrap.pb.js
+              - path: /pb/pb_hooks/integrations.pb.js
+                readOnly: true
+                subPath: integrations.pb.js
               - path: /pb/pb_hooks/redlib-lists.js
                 readOnly: true
                 subPath: redlib-lists.js
@@ -227,6 +241,29 @@ spec:
       data:
         RESTIC_REPOSITORY: "s3:{{ .ENDPOINT }}/${MINILAB_BACKUP_BUCKET}/pocketbase"
 ---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: integrations
+  annotations:
+    onepassword.excloo.dev/item: &integrationsItem "Minilab: PocketBase"
+spec:
+  refreshInterval: 1h
+  data:
+    - remoteRef:
+        key: *integrationsItem
+        property: oidc-client-secret
+      secretKey: POCKETBASE_OIDC_CLIENT_SECRET
+    - remoteRef:
+        key: *integrationsItem
+        property: provider-resend-api-key
+      secretKey: POCKETBASE_SMTP_PASSWORD
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: integrations
+---
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -268,6 +305,17 @@ spec:
           protocol: TCP
         - port: 53
           protocol: UDP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: pocket-id
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/controller: pocket-id
+              app.kubernetes.io/name: pocket-id
+      ports:
+        - port: 1411
+          protocol: TCP
     - to:
         - namespaceSelector:
             matchLabels:
