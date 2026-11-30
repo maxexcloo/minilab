@@ -146,7 +146,8 @@ spec:
         annotations:
           gethomepage.dev/description: Shared App Data & Accounts
           gethomepage.dev/icon: sh-pocketbase
-          gethomepage.dev/name: "Minilab: PocketBase"
+          gethomepage.dev/name: &displayName "Minilab: PocketBase"
+          onepassword.excloo.dev/item: *displayName
     service:
       main:
         controller: main
