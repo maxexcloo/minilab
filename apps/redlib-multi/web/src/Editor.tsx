@@ -44,6 +44,7 @@ import {
   redlibUrl,
   rememberList,
   statuses,
+  studioUrl,
   type List,
   type Status,
 } from "./api";
@@ -90,6 +91,8 @@ export function Editor({ id }: { id: string }) {
   const visible = subreddits.filter((name) => name.includes(query));
   const visibleSelected = visible.filter((name) => selection.has(name)).length;
   const feed = multiredditUrl(subreddits, redlibUrl);
+  const studioFeed = feed && studioUrl ? new URL("/images", studioUrl) : null;
+  if (studioFeed && feed) studioFeed.searchParams.set("redlib", new URL(feed).pathname);
   const transferOpen = selected.length > 0;
   const destinations = [...new Set(knownLists.map((name) => name.toLowerCase()))]
     .sort()
@@ -306,6 +309,11 @@ export function Editor({ id }: { id: string }) {
                 <Button variant="default" disabled={!feed} onClick={() => feed && copy(feed)}>
                   Copy Feed Link
                 </Button>
+                {studioFeed && (
+                  <Button component="a" href={studioFeed.href} target="_blank" rel="noreferrer">
+                    Open in Studio
+                  </Button>
+                )}
               </Group>
             </Stack>
           </Card>

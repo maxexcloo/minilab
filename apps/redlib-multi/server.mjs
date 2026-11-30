@@ -78,6 +78,7 @@ function setting(name) {
 export function createApp({
   dataDirectory = setting("DATA_DIRECTORY"),
   redlibUrl = setting("REDLIB_URL"),
+  studioUrl = process.env.REDLIB_STUDIO_URL,
   checkUrl = setting("REDLIB_CHECK_URL"),
   fetchStatus = fetch,
 } = {}) {
@@ -167,7 +168,10 @@ export function createApp({
     ],
   ]);
   const page = assets.get("/");
-  const html = page.content.toString().replace("%REDLIB_URL%", origin);
+  const html = page.content
+    .toString()
+    .replace("%REDLIB_URL%", origin)
+    .replace("%STUDIO_URL%", studioUrl ? new URL(studioUrl).origin : "");
   const server = createServer(async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
     // Mantine's style elements carry this per-request nonce, written into the page's meta tag.
