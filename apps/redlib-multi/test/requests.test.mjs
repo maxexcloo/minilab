@@ -73,6 +73,7 @@ test("serves the page with a fresh style nonce and no inline scripts", async () 
   await using server = createApp({
     dataDirectory: directory.path,
     redlibUrl: "https://feed.example",
+    studioUrl: "https://studio.example",
     checkUrl: "http://redlib.example:8080",
   });
   await once(server.listen(0, "127.0.0.1"), "listening");
@@ -83,7 +84,9 @@ test("serves the page with a fresh style nonce and no inline scripts", async () 
     const policy = response.headers.get("Content-Security-Policy");
     const nonce = /'nonce-([A-Za-z0-9+/=]+)'/.exec(policy)?.[1];
     assert.ok(nonce);
-    assert.ok((await response.text()).includes(`name="style-nonce" content="${nonce}"`));
+    const html = await response.text();
+    assert.ok(html.includes(`name="style-nonce" content="${nonce}"`));
+    assert.ok(html.includes('name="studio-url" content="https://studio.example"'));
     assert.match(policy, /script-src 'self';/);
     assert.ok(!policy.includes("unsafe-inline"));
     nonces.add(nonce);

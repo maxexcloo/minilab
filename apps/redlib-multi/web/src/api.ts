@@ -6,6 +6,8 @@ export type List = { revision: number; subreddits: string[] };
 // The server writes its configured Redlib origin into the page.
 export const redlibUrl =
   document.querySelector<HTMLMetaElement>('meta[name="redlib-url"]')!.content;
+export const studioUrl =
+  document.querySelector<HTMLMetaElement>('meta[name="studio-url"]')!.content;
 
 /** A failed list request; a revision conflict carries the latest saved list. */
 export class ListError extends Error {
