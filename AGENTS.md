@@ -51,7 +51,7 @@
   cleanups. SQLite apps use one replica with `Recreate` and keep live data off
   NFS. A PVC is persistence, not a backup: before storing important data, have a
   recovery path, and copy a database only with SQLite's backup API or with the
-  writer stopped. Use `apps/redlib-multi` as the backup example, with credentials
+  writer stopped. Use `apps/pocketbase` as the backup example, with credentials
   from Kubelab's `Minilab: Backups` item. Take a consistent backup before changing
   storage, data ownership or a destructive schema migration; an image rollback
   does not undo a migration.

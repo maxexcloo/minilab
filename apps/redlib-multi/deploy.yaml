@@ -11,158 +11,73 @@ spec:
         containers:
           app:
             command:
-              - node
-              - /app/server.mjs
+              - /bin/sh
+              - -ec
+              - |
+                envsubst '$POCKETBASE_HOST $REDLIB_URL $REDLIB_STUDIO_URL' < /etc/nginx/redlib.conf > /tmp/redlib.conf
+                exec nginx -c /tmp/redlib.conf -g 'daemon off;'
             env:
-              DATA_DIRECTORY: /data
-              HOST: 0.0.0.0
-              PORT: "3000"
-              REDLIB_CHECK_URL: ${REDLIB_CHECK_URL}
+              POCKETBASE_HOST: pocketbase.pocketbase.svc.cluster.local:8090
               REDLIB_STUDIO_URL: "${REDLIB_STUDIO_URL:=}"
               REDLIB_URL: ${REDLIB_URL}
-            image: &node
-              repository: node
-              tag: 26.13.1-alpine3.24
+            image:
+              repository: docker.io/nginx/nginx-unprivileged
+              tag: 1.31.10-alpine3.24
             probes:
               liveness: &probe
                 enabled: true
                 path: /health
-                port: 3000
+                port: 8080
                 type: HTTP
               readiness: *probe
             resources:
               limits:
-                memory: 128Mi
+                memory: 64Mi
               requests:
-                cpu: 10m
-                memory: 32Mi
-            securityContext: &securityContext
+                cpu: 5m
+                memory: 16Mi
+            securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities:
                 drop:
                   - ALL
-      # SQLite's backup API copies a consistent snapshot while the app runs; restic
-      # keeps two weeks of them in the Minilab backup bucket.
-      backup:
-        type: cronjob
-        cronjob:
-          schedule: 54 3 * * *
-          concurrencyPolicy: Forbid
-          backoffLimit: 1
-          failedJobsHistory: 1
-          successfulJobsHistory: 1
-        initContainers:
-          snapshot:
-            command:
-              - node
-              - --input-type=module
-              - --eval
-              - >-
-                import { backup, DatabaseSync } from "node:sqlite";
-                const database = new DatabaseSync("/data/lists.sqlite");
-                await backup(database, "/backup/lists.sqlite");
-                database.close();
-            image: *node
-            securityContext: *securityContext
-        containers:
-          restic:
-            command:
-              - /bin/sh
-              - -ec
-              - |
-                restic cat config >/dev/null || {
-                  status=$?
-                  [ "$status" -eq 10 ] || exit "$status"
-                  restic init
-                }
-                restic backup --host redlib-multi /backup
-                restic forget --keep-within 14d --prune
-            env:
-              AWS_DEFAULT_REGION: us-east-1
-              HOME: /tmp
-            envFrom:
-              - secretRef:
-                  name: backup
-            image:
-              repository: docker.io/restic/restic
-              tag: 0.20.0
-            resources:
-              limits:
-                memory: 512Mi
-              requests:
-                cpu: 10m
-                memory: 64Mi
-            securityContext: *securityContext
     defaultPodOptions:
       automountServiceAccountToken: false
       securityContext:
-        fsGroup: 1000
-        fsGroupChangePolicy: OnRootMismatch
-        runAsGroup: 1000
+        runAsGroup: 101
         runAsNonRoot: true
-        runAsUser: 1000
+        runAsUser: 101
         seccompProfile:
           type: RuntimeDefault
     persistence:
-      backup:
-        type: emptyDir
-        advancedMounts:
-          backup:
-            restic:
-              - path: /backup
-                readOnly: true
-            snapshot:
-              - path: /backup
-      data:
-        existingClaim: data
-        type: persistentVolumeClaim
-        advancedMounts:
-          backup:
-            snapshot:
-              - path: /data
-          redlib-multi:
-            app:
-              - path: /data
       script:
         name: script
         type: configMap
-        advancedMounts:
-          redlib-multi:
-            app:
-              - path: /app/dist/app.js
-                readOnly: true
-                subPath: app.js
+        globalMounts:
+          - path: /www/app.js
+            readOnly: true
+            subPath: app.js
       source:
         name: source
         type: configMap
-        advancedMounts:
-          redlib-multi:
-            app:
-              - path: /app/dist/app.css
-                readOnly: true
-                subPath: app.css
-              - path: /app/dist/index.html
-                readOnly: true
-                subPath: index.html
-              - path: /app/dist/third-party-licences.txt
-                readOnly: true
-                subPath: third-party-licences.txt
-              - path: /app/server.mjs
-                readOnly: true
-                subPath: server.mjs
-              - path: /app/subreddits.mjs
-                readOnly: true
-                subPath: subreddits.mjs
+        globalMounts:
+          - path: /etc/nginx/redlib.conf
+            readOnly: true
+            subPath: nginx.conf
+          - path: /www/app.css
+            readOnly: true
+            subPath: app.css
+          - path: /www/index.html
+            readOnly: true
+            subPath: index.html
+          - path: /www/third-party-licences.txt
+            readOnly: true
+            subPath: third-party-licences.txt
       temporary:
         type: emptyDir
-        advancedMounts:
-          backup:
-            restic:
-              - path: /tmp
-          redlib-multi:
-            app:
-              - path: /tmp
+        globalMounts:
+          - path: /tmp
     route:
       private:
         annotations:
@@ -174,43 +89,7 @@ spec:
         controller: redlib-multi
         ports:
           http:
-            port: 3000
----
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: backup
-  annotations:
-    onepassword.excloo.dev/generate-fields: restic-password
-    onepassword.excloo.dev/item: &item "Minilab: Backups"
-spec:
-  refreshInterval: 1h
-  data:
-    - remoteRef:
-        key: *item
-        property: object-storage-access-key-id
-      secretKey: AWS_ACCESS_KEY_ID
-    - remoteRef:
-        key: *item
-        property: object-storage-secret-access-key
-      secretKey: AWS_SECRET_ACCESS_KEY
-    - remoteRef:
-        key: *item
-        property: object-storage-endpoint
-      secretKey: ENDPOINT
-    - remoteRef:
-        key: *item
-        property: restic-password
-      secretKey: RESTIC_PASSWORD
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: onepassword
-  target:
-    name: backup
-    template:
-      mergePolicy: Merge
-      data:
-        RESTIC_REPOSITORY: "s3:{{ .ENDPOINT }}/${MINILAB_BACKUP_BUCKET}/redlib-multi"
+            port: 8080
 ---
 apiVersion: v1
 kind: Namespace
@@ -256,12 +135,13 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: redlib
+              kubernetes.io/metadata.name: pocketbase
           podSelector:
             matchLabels:
-              app.kubernetes.io/name: redlib
+              app.kubernetes.io/controller: main
+              app.kubernetes.io/name: pocketbase
       ports:
-        - port: 8080
+        - port: 8090
           protocol: TCP
   ingress:
     - from:
@@ -272,9 +152,8 @@ spec:
             matchLabels:
               app.kubernetes.io/name: traefik
       ports:
-        - port: 3000
+        - port: 8080
           protocol: TCP
-  # The backup job sends restic traffic to object storage.
   podSelector:
     matchLabels:
       app.kubernetes.io/controller: redlib-multi
