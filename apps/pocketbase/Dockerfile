@@ -15,7 +15,7 @@ RUN set -eu; \
     unzip -j "$archive" pocketbase LICENSE.md -d /pb; \
     chmod 0755 /pb/pocketbase
 
-FROM docker.io/curlimages/curl:8.18.0
+FROM docker.io/curlimages/curl:8.23.0
 COPY --from=upstream /pb /pb
 WORKDIR /pb
 USER 1000:1000
