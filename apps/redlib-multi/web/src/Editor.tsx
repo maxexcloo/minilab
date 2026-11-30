@@ -220,14 +220,12 @@ export function Editor({ id }: { id: string }) {
     const names = subreddits.filter(needsCheck);
     const completed = new Set<string>();
     const progress = (stopped = false) => {
-      const banned = subreddits.filter((name) => statuses.get(name) === "banned").length;
       const state = stopped
         ? "Needs Attention · Stopped"
         : completed.size === names.length
           ? "Completed · Checked"
           : "Running · Checking";
-      setCheckState(`${state} ${completed.size}/${names.length} · ${banned} banned`);
-      refresh();
+      setCheckState(`${state} ${completed.size}/${names.length}`);
     };
     progress();
     await Promise.all(
@@ -368,7 +366,8 @@ export function Editor({ id }: { id: string }) {
                 </Group>
                 {checkState && (
                   <Text size="sm" c="dimmed" aria-live="polite">
-                    {checkState}
+                    {checkState} ·{" "}
+                    {subreddits.filter((name) => statuses.get(name) === "banned").length} banned
                   </Text>
                 )}
                 {subreddits.some((name) => statuses.get(name) === "unknown") && (

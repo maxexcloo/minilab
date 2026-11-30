@@ -13,6 +13,17 @@ import { test } from "node:test";
 import { createApp } from "../server.mjs";
 import { multiredditUrl } from "../subreddits.mjs";
 
+test("imports the server from standard input without starting it", () => {
+  const moduleUrl = new URL("../server.mjs", import.meta.url);
+  const result = spawnSync(process.execPath, ["--input-type=module", "-"], {
+    encoding: "utf8",
+    input: `import { createApp } from ${JSON.stringify(moduleUrl.href)}; console.log(typeof createApp);`,
+    timeout: 10000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), "function");
+});
+
 test("requires a configured Redlib endpoint before opening storage", () => {
   assert.throws(
     () =>
