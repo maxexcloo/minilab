@@ -34,6 +34,19 @@ Set the app's Homepage description, icon and `Minilab: <App>` display name on
 its route. Link its safe landing page; never publish editing URLs or list
 names.
 
+## Shared PocketBase
+
+Private apps can use `https://pocketbase.mini.excloo.com` for data and accounts.
+Give each app's collections explicit access rules and allow the PocketBase
+origin in that app's Content Security Policy. Keep administrator credentials
+server-side. The [dashboard](https://pocketbase.mini.excloo.com/_/) uses
+`admin@pocketbase.invalid` and the password in the `Minilab: PocketBase`
+1Password item.
+
+To update PocketBase, bump its image tag and update the release archive
+checksums in its Dockerfile. Run Check on the branch to publish the image
+before merging.
+
 ## Build The Interfaces
 
 Build every app's `web/` source into its `dist/` from the repository root:
