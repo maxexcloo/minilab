@@ -10,8 +10,6 @@ spec:
         strategy: Recreate
         containers:
           app:
-            env: &adminEnvironment
-              POCKETBASE_ADMIN_EMAIL: admin@pocketbase.invalid
             envFrom: &adminSecret
               - secretRef:
                   name: admin
@@ -51,7 +49,6 @@ spec:
               - node
               - /backup-source/snapshot.mjs
             env:
-              <<: *adminEnvironment
               POCKETBASE_URL: http://pocketbase:8090
             envFrom: *adminSecret
             image:
@@ -160,6 +157,7 @@ kind: ExternalSecret
 metadata:
   name: admin
   annotations:
+    onepassword.excloo.dev/constants: '{"username":"admin@pocketbase.invalid"}'
     onepassword.excloo.dev/generate-fields: password
     onepassword.excloo.dev/item: &item "Minilab: PocketBase"
 spec:
@@ -169,6 +167,10 @@ spec:
         key: *item
         property: password
       secretKey: POCKETBASE_ADMIN_PASSWORD
+    - remoteRef:
+        key: *item
+        property: username
+      secretKey: POCKETBASE_ADMIN_EMAIL
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword
