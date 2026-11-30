@@ -7,6 +7,7 @@ configMapGenerator:
   - name: source
     files:
       - bootstrap.pb.js
+      - integrations.pb.js
       - redlib-lists.js
       - redlib-multi.pb.js
       - redlib-status.js
@@ -17,3 +18,16 @@ generatorOptions:
     kustomize.toolkit.fluxcd.io/substitute: disabled
 components:
   - ../../components/app
+
+replacements:
+  - source:
+      kind: HelmRelease
+      fieldPath: spec.values.route.private.hostnames.0
+    targets:
+      - select:
+          kind: HelmRelease
+        fieldPaths:
+          - spec.values.controllers.main.containers.app.env.POCKETBASE_PUBLIC_URL
+        options:
+          delimiter: /
+          index: 2
