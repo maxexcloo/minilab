@@ -10,12 +10,15 @@ spec:
         strategy: Recreate
         containers:
           app:
+            env:
+              REDLIB_CHECK_URL: ${REDLIB_CHECK_URL}
+              REDLIB_MULTI_HOST: pocketbase.pocketbase.svc.cluster.local
             envFrom: &adminSecret
               - secretRef:
                   name: admin
             image:
               repository: ghcr.io/maxexcloo/minilab
-              tag: pocketbase-0.43.0
+              tag: pocketbase-0.43.0-r1
             probes:
               liveness: &probe
                 enabled: true
@@ -129,6 +132,18 @@ spec:
               - path: /pb/pb_hooks/bootstrap.pb.js
                 readOnly: true
                 subPath: bootstrap.pb.js
+              - path: /pb/pb_hooks/redlib-lists.js
+                readOnly: true
+                subPath: redlib-lists.js
+              - path: /pb/pb_hooks/redlib-multi.pb.js
+                readOnly: true
+                subPath: redlib-multi.pb.js
+              - path: /pb/pb_hooks/redlib-status.js
+                readOnly: true
+                subPath: redlib-status.js
+              - path: /pb/pb_hooks/redlib-subreddits.cjs
+                readOnly: true
+                subPath: redlib-subreddits.cjs
       temporary:
         type: emptyDir
         advancedMounts:
@@ -240,7 +255,29 @@ kind: NetworkPolicy
 metadata:
   name: app
 spec:
-  egress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: TCP
+        - port: 53
+          protocol: UDP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: redlib
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: redlib
+      ports:
+        - port: 8080
+          protocol: TCP
   ingress:
     - from:
         - namespaceSelector:
@@ -249,6 +286,12 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: redlib-multi
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: redlib-multi
         - podSelector:
             matchLabels:
               app.kubernetes.io/controller: backup

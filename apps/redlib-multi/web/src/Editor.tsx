@@ -33,7 +33,7 @@ import {
   normaliseSubreddits,
   reservedList,
   unknownStatusCacheSeconds,
-} from "../../subreddits.mjs";
+} from "../../../pocketbase/redlib-subreddits.cjs";
 import {
   checkSubreddit,
   knownLists,

@@ -12,8 +12,7 @@ configMapGenerator:
       - dist/app.css
       - dist/index.html
       - dist/third-party-licences.txt
-      - server.mjs
-      - subreddits.mjs
+      - nginx.conf
 generatorOptions:
   annotations:
     kustomize.toolkit.fluxcd.io/substitute: disabled

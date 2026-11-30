@@ -54,4 +54,4 @@ run = "oxlint --deny-warnings"
 
 [tasks.test]
 depends = ["build"]
-run = "node --test"
+run = "node --test apps/redlib-multi/test/*.test.mjs"

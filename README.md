@@ -5,15 +5,14 @@ Small self-hosted tools. Each app lives in `apps/<name>` and is published at
 
 ## Apps
 
-To run [Redlib Multi](apps/redlib-multi) locally, first
-[build the interfaces](#build-the-interfaces) with the Node.js version in
-`package.json`'s `engines`. Set `DATA_DIRECTORY` (such as
-`apps/redlib-multi/data`), `HOST`, `PORT`, `REDLIB_URL` to your Redlib origin
-and `REDLIB_CHECK_URL` to the origin the server uses for status checks, then run
-`node apps/redlib-multi/server.mjs` and open `http://<HOST>:<PORT>`.
+[Redlib Multi](https://redlib-multi.mini.excloo.com/) uses the shared
+PocketBase service for its lists.
 
 With the [shared Mise configuration](https://github.com/maxexcloo/dotfiles#shared-tools--tasks)
-installed and `npm ci` run, use `mise run check` to check the project locally.
+installed and `npm ci` run, use `mise run check`. For the Redlib Multi HTTP
+integration tests, set `REDLIB_POCKETBASE_BINARY` and `REDLIB_NGINX_BINARY` to
+the local executables before running the checks. CI supplies the pinned
+runtimes.
 
 ## Add An App
 
@@ -43,7 +42,7 @@ server-side. Sign in to the [dashboard](https://pocketbase.mini.excloo.com/_/)
 with the `Minilab: PocketBase` login in 1Password.
 
 To update PocketBase, bump its image tag and update the release archive
-checksums in its Dockerfile. Run Check on the branch to publish the image
+checksums in `apps/pocketbase/checksums.txt`. Run Check on the branch to publish the image
 before merging.
 
 ## Build The Interfaces

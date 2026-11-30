@@ -1,6 +1,10 @@
 import { Box, Button, Card, Group, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useState, type FormEvent } from "react";
-import { listName, maxListNameLength, reservedList } from "../../subreddits.mjs";
+import {
+  listName,
+  maxListNameLength,
+  reservedList,
+} from "../../../pocketbase/redlib-subreddits.cjs";
 
 export function Welcome() {
   const [name, setName] = useState("");

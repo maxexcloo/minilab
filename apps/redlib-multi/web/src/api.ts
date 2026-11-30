@@ -1,4 +1,4 @@
-import { listName, normaliseListBatchSize } from "../../subreddits.mjs";
+import { listName, normaliseListBatchSize } from "../../../pocketbase/redlib-subreddits.cjs";
 
 export type Status = "available" | "banned" | "private" | "restricted" | "unknown";
 export type List = { revision: number; subreddits: string[] };
