@@ -52,6 +52,7 @@ spec:
         type: cronjob
         cronjob:
           schedule: 24 4 * * *
+          timeZone: Australia/Sydney
           concurrencyPolicy: Forbid
           backoffLimit: 1
           failedJobsHistory: 1
