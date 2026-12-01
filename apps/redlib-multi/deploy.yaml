@@ -6,8 +6,6 @@ spec:
   values:
     controllers:
       redlib-multi:
-        replicas: 1
-        strategy: Recreate
         containers:
           app:
             command:

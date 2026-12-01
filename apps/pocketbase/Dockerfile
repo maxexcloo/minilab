@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM --platform=$BUILDPLATFORM docker.io/library/alpine:3.24.4 AS upstream
 ARG POCKETBASE_VERSION
 ARG TARGETARCH
