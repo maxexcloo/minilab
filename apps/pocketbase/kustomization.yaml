@@ -7,7 +7,6 @@ configMapGenerator:
   - name: source
     files:
       - bootstrap.pb.js
-      - integrations.pb.js
       - redlib-lists.js
       - redlib-multi.pb.js
       - redlib-status.js

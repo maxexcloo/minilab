@@ -144,9 +144,6 @@ spec:
               - path: /pb/pb_hooks/bootstrap.pb.js
                 readOnly: true
                 subPath: bootstrap.pb.js
-              - path: /pb/pb_hooks/integrations.pb.js
-                readOnly: true
-                subPath: integrations.pb.js
               - path: /pb/pb_hooks/redlib-lists.js
                 readOnly: true
                 subPath: redlib-lists.js
