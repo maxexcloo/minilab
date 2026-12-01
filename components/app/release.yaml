@@ -2,11 +2,16 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: minilab
+  annotations:
+    # Left for namespace deletion so Helm can still uninstall as this account.
+    kustomize.toolkit.fluxcd.io/prune: disabled
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: minilab
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
