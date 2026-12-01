@@ -8,12 +8,6 @@ Small self-hosted tools. Each app lives in `apps/<name>` and is published at
 [Redlib Multi](https://redlib-multi.mini.excloo.com/) uses the shared
 PocketBase service for its lists.
 
-With the [shared Mise configuration](https://github.com/maxexcloo/dotfiles#shared-tools--tasks)
-installed and `npm ci` run, use `mise run check`. For the Redlib Multi HTTP
-integration tests, set `REDLIB_POCKETBASE_BINARY` and `REDLIB_NGINX_BINARY` to
-the local executables before running the checks. CI supplies the pinned
-runtimes.
-
 ## Add An App
 
 For a browser-only tool, copy `templates/static` into `apps/<name>`. Rename its
@@ -51,7 +45,9 @@ before merging.
 
 ## Build The Interfaces
 
-Build every app's `web/` source into its `dist/` from the repository root:
+With the [shared Mise configuration](https://github.com/maxexcloo/dotfiles#shared-tools--tasks)
+installed, build every app's `web/` source into its `dist/` from the repository
+root:
 
 ```sh
 npm ci
@@ -59,7 +55,9 @@ mise run build
 ```
 
 Git ignores `dist/`. Before merging, run `mise run check` and check the
-page in a browser for Content Security Policy errors.
+page in a browser for Content Security Policy errors. For the Redlib Multi HTTP
+integration tests, set `REDLIB_POCKETBASE_BINARY` and `REDLIB_NGINX_BINARY` to
+the local executables; CI supplies the pinned runtimes.
 
 ## Licence
 
