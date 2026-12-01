@@ -7,10 +7,6 @@ configMapGenerator:
   - name: source
     files:
       - bootstrap.pb.js
-      - redlib-lists.js
-      - redlib-multi.pb.js
-      - redlib-status.js
-      - redlib-subreddits.cjs
       - snapshot.mjs
 generatorOptions:
   annotations:

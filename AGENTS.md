@@ -55,10 +55,6 @@
   from Kubelab's `Minilab: Backups` item. Take a consistent backup before changing
   storage, data ownership or a destructive schema migration; an image rollback
   does not undo a migration.
-- Redlib Multi keeps its secret-link model and retains its existing SQLite format,
-  SHA-256 keys and revisions; never discard unidentified saved lists.
-- Kubelab's Traefik drops `RequestPath` from its access logs, which keeps Redlib
-  Multi's editing URLs out of them; secret-link apps rely on that.
 - CI builds `main` and publishes the repository with its bundles as the
   `ghcr.io/maxexcloo/minilab:main` OCI artifact, which Flux deploys. Source
   changes must update hashed ConfigMap references or an immutable image. Verify

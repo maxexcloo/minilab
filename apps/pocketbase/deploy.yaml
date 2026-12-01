@@ -18,8 +18,6 @@ spec:
               POCKETBASE_SMTP_FROM: ${POCKETBASE_SMTP_FROM}
               POCKETBASE_SMTP_HOST: smtp.resend.com
               POCKETBASE_SMTP_PORT: "465"
-              REDLIB_CHECK_URL: ${REDLIB_CHECK_URL}
-              REDLIB_MULTI_HOST: pocketbase.pocketbase.svc.cluster.local
             envFrom:
               - &adminSecret
                 secretRef:
@@ -144,18 +142,6 @@ spec:
               - path: /pb/pb_hooks/bootstrap.pb.js
                 readOnly: true
                 subPath: bootstrap.pb.js
-              - path: /pb/pb_hooks/redlib-lists.js
-                readOnly: true
-                subPath: redlib-lists.js
-              - path: /pb/pb_hooks/redlib-multi.pb.js
-                readOnly: true
-                subPath: redlib-multi.pb.js
-              - path: /pb/pb_hooks/redlib-status.js
-                readOnly: true
-                subPath: redlib-status.js
-              - path: /pb/pb_hooks/redlib-subreddits.cjs
-                readOnly: true
-                subPath: redlib-subreddits.cjs
       temporary:
         type: emptyDir
         advancedMounts:
@@ -314,16 +300,6 @@ spec:
       ports:
         - port: 1411
           protocol: TCP
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: redlib
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: redlib
-      ports:
-        - port: 8080
-          protocol: TCP
   ingress:
     - from:
         - namespaceSelector:
@@ -332,12 +308,6 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: redlib-multi
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: redlib-multi
         - podSelector:
             matchLabels:
               app.kubernetes.io/controller: backup

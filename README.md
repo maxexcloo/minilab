@@ -3,11 +3,6 @@
 Small self-hosted tools. Each app lives in `apps/<name>` and is published at
 `https://<name>.mini.excloo.com`.
 
-## Apps
-
-[Redlib Multi](https://redlib-multi.mini.excloo.com/) uses the shared
-PocketBase service for its lists.
-
 ## Add An App
 
 For a browser-only tool, copy `templates/static` into `apps/<name>`. Rename its
@@ -55,9 +50,7 @@ mise run build
 ```
 
 Git ignores `dist/`. Before merging, run `mise run check` and check the
-page in a browser for Content Security Policy errors. For the Redlib Multi HTTP
-integration tests, set `REDLIB_POCKETBASE_BINARY` and `REDLIB_NGINX_BINARY` to
-the local executables; CI supplies the pinned runtimes.
+page in a browser for Content Security Policy errors.
 
 ## Licence
 
