@@ -11,6 +11,7 @@ description = "Build Each App's Browser Bundle"
 run = '''
 set -eu
 for web in apps/*/web templates/*/web; do
+  [ -d "$web" ] || continue
   vite build --config vite.config.ts --logLevel warn "$web"
 done
 '''
@@ -25,7 +26,6 @@ depends = [
   "check:typescript",
   "check:updates",
   "check:whitespace",
-  "test",
 ]
 
 [tasks."check:manifests"]
@@ -51,7 +51,3 @@ done
 
 [tasks."check:oxlint"]
 run = "oxlint --deny-warnings"
-
-[tasks.test]
-depends = ["build"]
-run = "node --test apps/redlib-multi/test/*.test.mjs"

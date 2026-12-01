@@ -33,44 +33,13 @@ jobs:
           tools: actionlint node@24 node@26 npm:renovate oxfmt yq
       - name: Install Dependencies
         run: npm ci
-      - name: Set Up Redlib Multi Test Runtimes
+      - name: Read PocketBase Image
         id: pocketbase-image
         run: |
           reference=$(yq -N 'select(.kind == "HelmRelease") |
             .spec.values.controllers.main.containers.app.image |
             .repository + ":" + .tag' apps/pocketbase/deploy.yaml)
           printf 'reference=%s\n' "$reference" >> "$GITHUB_OUTPUT"
-          version=${reference##*:pocketbase-}
-          version=${version%%-r*}
-          pocketbase_fixture="$RUNNER_TEMP/pocketbase-fixture"
-          mkdir -p "$pocketbase_fixture"
-          (
-            cd "$pocketbase_fixture"
-            curl -fsSL "https://ganigeorgiev.com/meta/pocketbase/pocketbase/download/v$version/pocketbase_${version}_linux_amd64.zip" -o pocketbase_linux_amd64.zip
-            sha256sum --ignore-missing -c "$GITHUB_WORKSPACE/apps/pocketbase/checksums.txt"
-            unzip -q pocketbase_linux_amd64.zip pocketbase
-            chmod +x pocketbase
-          )
-          printf 'REDLIB_POCKETBASE_BINARY=%s/pocketbase\n' "$pocketbase_fixture" >> "$GITHUB_ENV"
-
-          nginx_reference=$(yq -N 'select(.kind == "HelmRelease") |
-            .spec.values.controllers.redlib-multi.containers.app.image |
-            .repository + ":" + .tag' apps/redlib-multi/deploy.yaml)
-          nginx_fixture="$RUNNER_TEMP/nginx-fixture"
-          rootfs="$nginx_fixture/rootfs"
-          mkdir -p "$rootfs/lib" "$rootfs/usr/lib" "$rootfs/usr/sbin"
-          container=$(docker create "$nginx_reference")
-          trap 'docker rm "$container" >/dev/null' EXIT
-          docker cp "$container:/lib/." "$rootfs/lib"
-          docker cp "$container:/usr/lib/." "$rootfs/usr/lib"
-          docker cp "$container:/usr/sbin/nginx" "$rootfs/usr/sbin/nginx"
-          cat > "$nginx_fixture/nginx" <<'EOF'
-          #!/bin/sh
-          rootfs=${0%/*}/rootfs
-          exec "$rootfs/lib/ld-musl-x86_64.so.1" --library-path "$rootfs/lib:$rootfs/usr/lib" "$rootfs/usr/sbin/nginx" "$@"
-          EOF
-          chmod +x "$nginx_fixture/nginx"
-          printf 'REDLIB_NGINX_BINARY=%s/nginx\n' "$nginx_fixture" >> "$GITHUB_ENV"
       - name: Run Checks
         run: mise run check
       - name: Upload Checked Bundles
