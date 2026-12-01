@@ -6,6 +6,7 @@ spec:
   values:
     controllers:
       redlib-multi:
+        strategy: RollingUpdate
         containers:
           app:
             command:
@@ -97,20 +98,6 @@ metadata:
     kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
     gateway.excloo.dev/private-access: "true"
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: data
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 1Gi
-  storageClassName: local-path
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
