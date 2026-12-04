@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM --platform=$BUILDPLATFORM docker.io/library/alpine:3.24.4 AS upstream
+FROM --platform=$BUILDPLATFORM docker.io/library/alpine:3.25.0 AS upstream
 ARG POCKETBASE_VERSION
 ARG TARGETARCH
 COPY checksums.txt /tmp/checksums.txt
