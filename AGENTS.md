@@ -58,5 +58,5 @@
 - CI builds `main` and publishes the repository with its bundles as the
   `ghcr.io/maxexcloo/minilab:main` OCI artifact, which Flux deploys. Source
   changes must update hashed ConfigMap references or an immutable image. Verify
-  with `mise run check`, which builds the bundles, runs the data tests and
-  renders the Kustomizations.
+  with `mise run check`, which builds the bundles and renders the
+  Kustomizations.

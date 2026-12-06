@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "allowJs": true,
     "jsx": "react-jsx",
     "lib": ["DOM", "DOM.Iterable", "ES2023"],
     "module": "ESNext",
