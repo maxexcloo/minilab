@@ -35,8 +35,8 @@ Sign in to the [dashboard](https://pocketbase.mini.excloo.com/_/) with the
 `Minilab: PocketBase` login in 1Password.
 
 To update PocketBase, bump its image tag and update the release archive
-checksums in `apps/pocketbase/checksums.txt`. Run Check on the branch to publish the image
-before merging.
+checksums in `apps/pocketbase/checksums.txt`. Run Check on the branch to publish
+the image before merging.
 
 ## Build The Interfaces
 
