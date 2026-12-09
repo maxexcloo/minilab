@@ -24,7 +24,7 @@ patches:
               name: bjw-s
               namespace: flux-system
             # renovate: datasource=github-releases depName=bjw-s-labs/helm-charts extractVersion=^app-template-(?<version>.+)$
-            version: 5.3.0
+            version: 5.4.0
         # Retry failed upgrades without rolling back over migrated data.
         install:
           remediation:
