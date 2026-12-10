@@ -36,7 +36,7 @@ spec:
               readiness: *probe
             resources:
               limits:
-                memory: 192Mi
+                memory: 512Mi
               requests:
                 cpu: 10m
                 memory: 32Mi
