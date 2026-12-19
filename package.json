@@ -5,7 +5,7 @@
   "type": "module",
   "devDependencies": {
     "@mantine/core": "9.9.1",
-    "@tabler/icons-react": "3.59.0",
+    "@tabler/icons-react": "3.60.0",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
