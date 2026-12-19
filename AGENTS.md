@@ -13,9 +13,9 @@
   `node.excloo.dev/network: external` nodes (`local-path` PVs stay bound to
   their node), restricts `ExternalSecret`s to `onepassword` items titled
   `Minilab: <App>`, and supplies shared `postBuild` variables from Kubelab's
-  `apps/overlays/syd/minilab.yaml` and `apps/base/minilab/kustomization.yaml`.
-  Disable Flux substitution on code ConfigMaps, and treat empty substitutions as
-  missing.
+  `apps/overlays/syd/minilab.yaml` and `apps/base/minilab/kustomization.yaml`,
+  disables Flux substitution on ConfigMaps and sets HelmRelease retries.
+  Treat empty substitutions as missing.
 - Build app UIs with stock Mantine through `ui/mount.tsx` and `ui/Shell.tsx`.
   Mount built static files from the `source` ConfigMap by `subPath`.
 - Preserve deployed namespaces, release names, PVCs and URLs during cleanups.

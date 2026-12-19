@@ -8,8 +8,5 @@ configMapGenerator:
     files:
       - bootstrap.pb.js
       - snapshot.mjs
-generatorOptions:
-  annotations:
-    kustomize.toolkit.fluxcd.io/substitute: disabled
 components:
   - ../../components/app

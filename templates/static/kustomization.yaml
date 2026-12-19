@@ -10,9 +10,6 @@ configMapGenerator:
       - dist/app.js
       - dist/index.html
       - dist/third-party-licences.txt
-generatorOptions:
-  annotations:
-    kustomize.toolkit.fluxcd.io/substitute: disabled
 components:
   - ../../components/app
   - ../../components/static-app
