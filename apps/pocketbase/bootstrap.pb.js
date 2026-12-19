@@ -74,5 +74,4 @@ onBootstrap((event) => {
   });
 });
 
-routerAdd("GET", "/health", (event) => event.string(200, "ok"));
 routerAdd("GET", "/{$}", (event) => event.redirect(302, "/_/"));
