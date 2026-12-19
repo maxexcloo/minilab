@@ -19,8 +19,7 @@ Public routes need `gateway.excloo.dev/public-access: "true"` on their namespace
 and route, plus `external-dns.alpha.kubernetes.io/cloudflare-proxied: "false"`.
 
 Set the app's Homepage description, icon and `Minilab: <App>` display name on
-its route. Link its safe landing page; never publish editing URLs or list
-names.
+its route. Link the landing page, never an editing URL.
 
 ## Shared PocketBase
 
@@ -34,9 +33,9 @@ Resend.
 Sign in to the [dashboard](https://pocketbase.mini.excloo.com/_/) with the
 `Minilab: PocketBase` login in 1Password.
 
-To update PocketBase, bump its image tag and update the release archive
-checksums in `apps/pocketbase/checksums.txt`. Run Check on the branch to publish
-the image before merging.
+To update PocketBase, bump its image tag and update
+`apps/pocketbase/checksums.txt`, then manually dispatch the Check workflow on
+the branch to publish the image before merging.
 
 ## Build The Interfaces
 
