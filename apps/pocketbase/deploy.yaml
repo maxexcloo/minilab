@@ -9,11 +9,14 @@ spec:
       nameOverride: pocketbase
     controllers:
       main:
+        # Keeps the deployed name; a rename would run two pods on one SQLite PVC.
+        forceRename: pocketbase-main
         replicas: 1
         strategy: Recreate
         containers:
           app:
             env:
+              POCKETBASE_BACKUP_BUCKET: ${MINILAB_BACKUP_BUCKET}
               POCKETBASE_OIDC_CLIENT_ID: ${POCKETBASE_OIDC_CLIENT_ID}
               POCKETBASE_OIDC_INTERNAL_URL: ${POCKETBASE_OIDC_INTERNAL_URL}
               POCKETBASE_OIDC_ISSUER: ${POCKETBASE_OIDC_ISSUER}
@@ -22,9 +25,10 @@ spec:
               POCKETBASE_SMTP_HOST: smtp.resend.com
               POCKETBASE_SMTP_PORT: "465"
             envFrom:
-              - &adminSecret
-                secretRef:
+              - secretRef:
                   name: admin
+              - secretRef:
+                  name: backup
               - secretRef:
                   name: integrations
             image:
@@ -43,63 +47,12 @@ spec:
               requests:
                 cpu: 10m
                 memory: 32Mi
-            securityContext: &securityContext
+            securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities:
                 drop:
                   - ALL
-      backup:
-        type: cronjob
-        cronjob:
-          schedule: 24 4 * * *
-          timeZone: Australia/Sydney
-          concurrencyPolicy: Forbid
-          backoffLimit: 1
-          failedJobsHistory: 1
-          successfulJobsHistory: 1
-        initContainers:
-          snapshot:
-            command:
-              - node
-              - /backup-source/snapshot.mjs
-            env:
-              POCKETBASE_URL: http://pocketbase:8090
-            envFrom:
-              - *adminSecret
-            image:
-              repository: node
-              tag: 26.15.1-alpine3.24
-            securityContext: *securityContext
-        containers:
-          restic:
-            command:
-              - /bin/sh
-              - -ec
-              - |
-                restic cat config >/dev/null || {
-                  status=$?
-                  [ "$status" -eq 10 ] || exit "$status"
-                  restic init
-                }
-                restic backup --host pocketbase /backup
-                restic forget --keep-within 14d --prune
-            env:
-              AWS_DEFAULT_REGION: us-east-1
-              HOME: /tmp
-            envFrom:
-              - secretRef:
-                  name: backup
-            image:
-              repository: docker.io/restic/restic
-              tag: 0.20.0
-            resources:
-              limits:
-                memory: 512Mi
-              requests:
-                cpu: 10m
-                memory: 64Mi
-            securityContext: *securityContext
     defaultPodOptions:
       automountServiceAccountToken: false
       securityContext:
@@ -111,23 +64,10 @@ spec:
         seccompProfile:
           type: RuntimeDefault
     persistence:
-      backup:
-        type: emptyDir
-        advancedMounts:
-          backup:
-            restic:
-              - path: /backup
-                readOnly: true
-            snapshot:
-              - path: /backup
       data:
         existingClaim: data
         type: persistentVolumeClaim
         advancedMounts:
-          backup:
-            snapshot:
-              - path: /pb/pb_data
-                readOnly: true
           main:
             app:
               - path: /pb/pb_data
@@ -135,11 +75,6 @@ spec:
         name: source
         type: configMap
         advancedMounts:
-          backup:
-            snapshot:
-              - path: /backup-source/snapshot.mjs
-                readOnly: true
-                subPath: snapshot.mjs
           main:
             app:
               - path: /pb/pb_hooks/bootstrap.pb.js
@@ -148,9 +83,6 @@ spec:
       temporary:
         type: emptyDir
         advancedMounts:
-          backup:
-            restic:
-              - path: /tmp
           main:
             app:
               - path: /tmp
@@ -210,28 +142,20 @@ spec:
     - remoteRef:
         key: *backupItem
         property: object-storage-access-key-id
-      secretKey: AWS_ACCESS_KEY_ID
+      secretKey: POCKETBASE_BACKUP_ACCESS_KEY
     - remoteRef:
         key: *backupItem
         property: object-storage-secret-access-key
-      secretKey: AWS_SECRET_ACCESS_KEY
+      secretKey: POCKETBASE_BACKUP_SECRET
     - remoteRef:
         key: *backupItem
         property: object-storage-endpoint
-      secretKey: ENDPOINT
-    - remoteRef:
-        key: *backupItem
-        property: restic-password
-      secretKey: RESTIC_PASSWORD
+      secretKey: POCKETBASE_BACKUP_ENDPOINT
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword
   target:
     name: backup
-    template:
-      mergePolicy: Merge
-      data:
-        RESTIC_REPOSITORY: "s3:{{ .ENDPOINT }}/${MINILAB_BACKUP_BUCKET}/pocketbase"
 ---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
@@ -317,68 +241,12 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/controller: backup
       ports:
         - port: 8090
           protocol: TCP
   podSelector:
     matchLabels:
       app.kubernetes.io/controller: main
-      app.kubernetes.io/name: pocketbase
-  policyTypes:
-    - Egress
-    - Ingress
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: pocketbase-backup
-spec:
-  egress:
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              k8s-app: kube-dns
-      ports:
-        - port: 53
-          protocol: TCP
-        - port: 53
-          protocol: UDP
-    - to:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/controller: main
-              app.kubernetes.io/name: pocketbase
-      ports:
-        - port: 8090
-          protocol: TCP
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except:
-              - 10.0.0.0/8
-              - 100.64.0.0/10
-              - 169.254.0.0/16
-              - 172.16.0.0/12
-              - 192.168.0.0/16
-        - ipBlock:
-            cidr: ::/0
-            except:
-              - ::1/128
-              - fc00::/7
-              - fe80::/10
-      ports:
-        - port: 443
-          protocol: TCP
-  ingress: []
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/controller: backup
       app.kubernetes.io/name: pocketbase
   policyTypes:
     - Egress

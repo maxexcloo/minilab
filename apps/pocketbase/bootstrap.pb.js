@@ -4,6 +4,19 @@ onBootstrap((event) => {
     if (!value) throw new Error(`${name} is required.`);
     return value;
   };
+  const backups = {
+    cron: "24 18 * * *", // UTC
+    cronMaxKeep: 14,
+  };
+  const s3 = {
+    accessKey: required("POCKETBASE_BACKUP_ACCESS_KEY"),
+    bucket: required("POCKETBASE_BACKUP_BUCKET"),
+    enabled: true,
+    endpoint: required("POCKETBASE_BACKUP_ENDPOINT"),
+    forcePathStyle: true,
+    region: "us-east-1",
+    secret: required("POCKETBASE_BACKUP_SECRET"),
+  };
   const smtp = {
     enabled: true,
     host: required("POCKETBASE_SMTP_HOST"),
@@ -51,7 +64,14 @@ onBootstrap((event) => {
 
   event.app.runInTransaction((app) => {
     const settings = app.settings();
-    if (!matches(settings.smtp, smtp) || !matches(settings.meta, meta)) {
+    if (
+      !matches(settings.backups, backups) ||
+      !matches(settings.backups.s3, s3) ||
+      !matches(settings.smtp, smtp) ||
+      !matches(settings.meta, meta)
+    ) {
+      Object.assign(settings.backups, backups);
+      Object.assign(settings.backups.s3, s3);
       Object.assign(settings.smtp, smtp);
       Object.assign(settings.meta, meta);
       app.save(settings);
