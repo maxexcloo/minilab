@@ -2,6 +2,6 @@ nameReference:
   - kind: ConfigMap
     fieldSpecs:
       - kind: HelmRelease
-        path: spec/values/persistence/script/name
+        path: spec/values/persistence/nginx/name
       - kind: HelmRelease
         path: spec/values/persistence/source/name

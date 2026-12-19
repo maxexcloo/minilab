@@ -5,14 +5,13 @@ resources:
 configurations:
   - name-reference.yaml
 patches:
-  # Patch targets select by kind, so names are placeholders.
   - target:
       kind: HelmRelease
     patch: |-
       apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
       metadata:
-        name: app
+        name: _
       spec:
         interval: 30m
         chart:
@@ -39,9 +38,6 @@ patches:
               annotations:
                 gethomepage.dev/enabled: "true"
                 gethomepage.dev/group: Minilab
-                gethomepage.dev/href: https://app.invalid
-              hostnames:
-                - app.${MINILAB_DOMAIN}
               parentRefs:
                 - name: private
                   namespace: networking
@@ -52,53 +48,8 @@ patches:
       apiVersion: v1
       kind: Namespace
       metadata:
-        name: app
+        name: _
         labels:
           pod-security.kubernetes.io/audit: restricted
           pod-security.kubernetes.io/enforce: restricted
           pod-security.kubernetes.io/warn: restricted
-replacements:
-  - source:
-      kind: Namespace
-      fieldPath: metadata.name
-    targets:
-      - select:
-          kind: HelmRelease
-        fieldPaths:
-          - metadata.name
-          - spec.releaseName
-          - spec.values.global.nameOverride
-          - spec.values.route.private.labels.[app.kubernetes.io/name]
-        options:
-          create: true
-      - select:
-          kind: HelmRelease
-        fieldPaths:
-          - spec.values.route.private.hostnames.0
-        options:
-          delimiter: .
-          index: 0
-      - select:
-          kind: Namespace
-        fieldPaths:
-          - metadata.labels.[app.kubernetes.io/name]
-        options:
-          create: true
-      - select:
-          kind: NetworkPolicy
-        fieldPaths:
-          - metadata.name
-          - spec.podSelector.matchLabels.[app.kubernetes.io/name]
-        options:
-          create: true
-  - source:
-      kind: HelmRelease
-      fieldPath: spec.values.route.private.hostnames.0
-    targets:
-      - select:
-          kind: HelmRelease
-        fieldPaths:
-          - spec.values.route.private.annotations.[gethomepage.dev/href]
-        options:
-          delimiter: /
-          index: 2
