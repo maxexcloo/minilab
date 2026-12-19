@@ -1,9 +1,12 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: app
+  name: pocketbase
 spec:
+  releaseName: pocketbase
   values:
+    global:
+      nameOverride: pocketbase
     controllers:
       main:
         replicas: 1
@@ -26,7 +29,7 @@ spec:
                   name: integrations
             image:
               repository: ghcr.io/maxexcloo/minilab
-              tag: pocketbase-0.43.0-r2
+              tag: pocketbase-0.43.0-r3
             probes:
               liveness: &probe
                 enabled: true
@@ -155,9 +158,14 @@ spec:
       private:
         annotations:
           gethomepage.dev/description: Shared App Data & Accounts
+          gethomepage.dev/href: https://pocketbase.${MINILAB_DOMAIN}
           gethomepage.dev/icon: sh-pocketbase
           gethomepage.dev/name: &displayName "Minilab: PocketBase"
           onepassword.excloo.dev/item: *displayName
+        hostnames:
+          - pocketbase.${MINILAB_DOMAIN}
+        labels:
+          app.kubernetes.io/name: pocketbase
     service:
       main:
         controller: main
@@ -255,6 +263,7 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
+    app.kubernetes.io/name: pocketbase
     gateway.excloo.dev/private-access: "true"
 ---
 apiVersion: v1
@@ -274,7 +283,7 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: app
+  name: pocketbase
 spec:
   egress:
     - to:
@@ -317,7 +326,60 @@ spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/controller: main
-      app.kubernetes.io/name: app
+      app.kubernetes.io/name: pocketbase
+  policyTypes:
+    - Egress
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pocketbase-backup
+spec:
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: TCP
+        - port: 53
+          protocol: UDP
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/controller: main
+              app.kubernetes.io/name: pocketbase
+      ports:
+        - port: 8090
+          protocol: TCP
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+        - ipBlock:
+            cidr: ::/0
+            except:
+              - ::1/128
+              - fc00::/7
+              - fe80::/10
+      ports:
+        - port: 443
+          protocol: TCP
+  ingress: []
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/controller: backup
+      app.kubernetes.io/name: pocketbase
   policyTypes:
     - Egress
     - Ingress

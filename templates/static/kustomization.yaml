@@ -4,17 +4,15 @@ namespace: mini-tool
 resources:
   - deploy.yaml
 configMapGenerator:
-  - name: script
-    files:
-      - dist/app.js
   - name: source
     files:
       - dist/app.css
+      - dist/app.js
       - dist/index.html
       - dist/third-party-licences.txt
-      - nginx.conf
 generatorOptions:
   annotations:
     kustomize.toolkit.fluxcd.io/substitute: disabled
 components:
   - ../../components/app
+  - ../../components/static-app

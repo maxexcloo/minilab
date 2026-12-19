@@ -5,10 +5,10 @@ Small self-hosted tools. Each app lives in `apps/<name>` and is published at
 
 ## Add An App
 
-For a browser-only tool, copy `templates/static` into `apps/<name>`. Rename its
-Namespace together with the kustomization's `namespace`. Edit the page in `web/`
-and the native deployment resources, run `mise run build`, then select the app
-in `clusters/syd/kustomization.yaml`. Only add a backend if the app needs one.
+For a browser-only tool, copy `templates/static` into `apps/<name>`. Replace
+`mini-tool` with `<name>` in `deploy.yaml` and `kustomization.yaml`, update the
+Homepage annotations and `web/`, run `mise run build`, then select the app in
+`clusters/syd/kustomization.yaml`. Only add a backend if the app needs one.
 
 | Access            | Gateway                                     | DNS                                                  |
 | ----------------- | ------------------------------------------- | ---------------------------------------------------- |

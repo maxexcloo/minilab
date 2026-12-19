@@ -16,7 +16,8 @@ RUN set -eu; \
     unzip -j "$archive" pocketbase LICENSE.md -d /pb; \
     chmod 0755 /pb/pocketbase
 
-FROM docker.io/curlimages/curl:8.24.0
+FROM scratch
+COPY --from=upstream /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=upstream /pb /pb
 WORKDIR /pb
 USER 1000:1000
