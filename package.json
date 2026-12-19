@@ -4,7 +4,6 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "devDependencies": {
-    "@fontsource-variable/geist": "5.3.1",
     "@mantine/core": "9.9.1",
     "@tabler/icons-react": "3.59.0",
     "@types/node": "26.6.12",
