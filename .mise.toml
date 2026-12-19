@@ -17,16 +17,7 @@ done
 '''
 
 [tasks.check]
-depends = [
-  "check:actions",
-  "check:manifests",
-  "check:mise",
-  "check:oxfmt",
-  "check:oxlint",
-  "check:typescript",
-  "check:updates",
-  "check:whitespace",
-]
+depends = ["check:base", "check:manifests", "check:oxlint", "check:typescript"]
 
 [tasks."check:manifests"]
 depends = ["build"]

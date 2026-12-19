@@ -14,7 +14,7 @@ spec:
               POCKETBASE_OIDC_CLIENT_ID: ${POCKETBASE_OIDC_CLIENT_ID}
               POCKETBASE_OIDC_INTERNAL_URL: ${POCKETBASE_OIDC_INTERNAL_URL}
               POCKETBASE_OIDC_ISSUER: ${POCKETBASE_OIDC_ISSUER}
-              POCKETBASE_PUBLIC_URL: https://app.invalid
+              POCKETBASE_PUBLIC_URL: https://pocketbase.${MINILAB_DOMAIN}
               POCKETBASE_SMTP_FROM: ${POCKETBASE_SMTP_FROM}
               POCKETBASE_SMTP_HOST: smtp.resend.com
               POCKETBASE_SMTP_PORT: "465"
@@ -30,7 +30,7 @@ spec:
             probes:
               liveness: &probe
                 enabled: true
-                path: /health
+                path: /api/health
                 port: 8090
                 type: HTTP
               readiness: *probe
@@ -170,9 +170,9 @@ kind: ExternalSecret
 metadata:
   name: admin
   annotations:
-    onepassword.excloo.dev/constants: '{"username":"max@excloo.com"}'
     onepassword.excloo.dev/generate-fields: password
     onepassword.excloo.dev/item: &item "Minilab: PocketBase"
+    onepassword.excloo.dev/owner-email-fields: username
 spec:
   refreshInterval: 1h
   data:
