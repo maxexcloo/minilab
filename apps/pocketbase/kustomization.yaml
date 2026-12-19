@@ -7,6 +7,5 @@ configMapGenerator:
   - name: source
     files:
       - bootstrap.pb.js
-      - snapshot.mjs
 components:
   - ../../components/app
